@@ -173,6 +173,48 @@ export default function HomePage() {
     });
   };
 
+  // Transfer all orders from one table to another (move / merge to larger table)
+  const handleTransferTableOrder = (sourceTable: string, targetTable: string) => {
+    if (!sourceTable || !targetTable || sourceTable === targetTable) return;
+    setOrdersByTable((prev) => {
+      const sourceItems = prev[sourceTable] || [];
+      if (sourceItems.length === 0) return prev;
+      const targetItems = prev[targetTable] || [];
+
+      // Merge items: combine quantities for matching itemId and note
+      const merged: OrderItem[] = [...targetItems];
+      sourceItems.forEach((sItem) => {
+        const existingIdx = merged.findIndex(
+          (t) => t.itemId === sItem.itemId && (t.note || '') === (sItem.note || '')
+        );
+        if (existingIdx >= 0) {
+          merged[existingIdx] = {
+            ...merged[existingIdx],
+            quantity: merged[existingIdx].quantity + sItem.quantity,
+          };
+        } else {
+          merged.push({ ...sItem });
+        }
+      });
+
+      const next = {
+        ...prev,
+        [sourceTable]: [],
+        [targetTable]: merged,
+      };
+
+      try {
+        localStorage.setItem(TABLE_ORDERS_STORAGE_KEY, JSON.stringify(next));
+      } catch (e) {
+        console.warn('Failed to save transferred orders:', e);
+      }
+      return next;
+    });
+
+    // Auto-switch to the target table so the cashier immediately sees the transferred orders
+    setActiveTable(targetTable);
+  };
+
   // Complete Sale for a table
   const handleCompleteSale = (receipt: SaleReceipt) => {
     const updatedReceipts = [receipt, ...salesReceipts];
@@ -212,6 +254,7 @@ export default function HomePage() {
             activeTable={activeTable}
             onSelectTable={setActiveTable}
             onUpdateTableOrder={handleUpdateTableOrder}
+            onTransferTableOrder={handleTransferTableOrder}
             onCompleteSale={handleCompleteSale}
           />
         )}

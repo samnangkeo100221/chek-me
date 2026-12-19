@@ -19,6 +19,8 @@ import {
   PlusCircle,
   X,
   CreditCard,
+  ArrowRightLeft,
+  ArrowRight,
 } from 'lucide-react';
 
 interface POSViewProps {
@@ -27,6 +29,7 @@ interface POSViewProps {
   activeTable: string;
   onSelectTable: (table: string) => void;
   onUpdateTableOrder: (table: string, items: OrderItem[]) => void;
+  onTransferTableOrder?: (sourceTable: string, targetTable: string) => void;
   onCompleteSale: (receipt: SaleReceipt) => void;
 }
 
@@ -36,12 +39,20 @@ export default function POSView({
   activeTable,
   onSelectTable,
   onUpdateTableOrder,
+  onTransferTableOrder,
   onCompleteSale,
 }: POSViewProps) {
   // Available tables list
   const [tablesList, setTablesList] = useState<string[]>(DEFAULT_TABLES);
   const [newTableName, setNewTableName] = useState('');
   const [isAddingTable, setIsAddingTable] = useState(false);
+
+  // Transfer table state
+  const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
+  const [targetTableForTransfer, setTargetTableForTransfer] = useState<string>('');
+  const [newTransferTableName, setNewTransferTableName] = useState('');
+  const [isCreatingTransferTable, setIsCreatingTransferTable] = useState(false);
+  const [transferToast, setTransferToast] = useState<string | null>(null);
 
   // Ensure activeTable is always valid
   const currentTable = activeTable || tablesList[0] || 'តុ ១';
@@ -260,6 +271,74 @@ export default function POSView({
     onSelectTable(formatted);
   };
 
+  // Open transfer modal with intelligent target selection
+  const handleOpenTransferModal = () => {
+    if (currentTableOrders.length === 0) return;
+    const otherTables = tablesList.filter((tbl) => tbl !== currentTable);
+    const emptyTable = otherTables.find((tbl) => !ordersByTable[tbl] || ordersByTable[tbl].length === 0);
+    setTargetTableForTransfer(emptyTable || otherTables[0] || '');
+    setIsCreatingTransferTable(false);
+    setNewTransferTableName('');
+    setIsTransferModalOpen(true);
+  };
+
+  // Confirm transfer of all items from active table to target table
+  const handleConfirmTransfer = () => {
+    if (!targetTableForTransfer || targetTableForTransfer === currentTable) return;
+    if (currentTableOrders.length === 0) return;
+
+    const fromTable = currentTable;
+    const toTable = targetTableForTransfer;
+
+    if (onTransferTableOrder) {
+      onTransferTableOrder(fromTable, toTable);
+    } else {
+      const targetExisting = ordersByTable[toTable] || [];
+      const merged: OrderItem[] = [...targetExisting];
+      currentTableOrders.forEach((sItem) => {
+        const idx = merged.findIndex(
+          (t) => t.itemId === sItem.itemId && (t.note || '') === (sItem.note || '')
+        );
+        if (idx >= 0) {
+          merged[idx] = {
+            ...merged[idx],
+            quantity: merged[idx].quantity + sItem.quantity,
+          };
+        } else {
+          merged.push({ ...sItem });
+        }
+      });
+      onUpdateTableOrder(fromTable, []);
+      onUpdateTableOrder(toTable, merged);
+      onSelectTable(toTable);
+    }
+
+    setIsTransferModalOpen(false);
+    setActiveFood(null);
+    setIsCatalogCollapsed(false);
+    setTargetTableForTransfer('');
+
+    setTransferToast(`បានផ្ទេរមុខម្ហូបទាំងអស់ពី "${fromTable}" ទៅកាន់ "${toTable}" ដោយជោគជ័យ!`);
+    setTimeout(() => {
+      setTransferToast(null);
+    }, 4500);
+  };
+
+  // Add new table and immediately set as target table in transfer modal
+  const handleCreateAndSelectTransferTable = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTransferTableName.trim()) return;
+    const formatted = newTransferTableName.trim().startsWith('តុ')
+      ? newTransferTableName.trim()
+      : `តុ ${newTransferTableName.trim()}`;
+    if (!tablesList.includes(formatted)) {
+      setTablesList((prev) => [...prev, formatted]);
+    }
+    setTargetTableForTransfer(formatted);
+    setNewTransferTableName('');
+    setIsCreatingTransferTable(false);
+  };
+
   // Bill Totals for active table
   const totalAmount = useMemo(
     () => currentTableOrders.reduce((acc, it) => acc + it.sellingPrice * it.quantity, 0),
@@ -317,6 +396,25 @@ export default function POSView({
 
   return (
     <div className="max-w-7xl mx-auto px-3 sm:px-5 py-3 space-y-3">
+      {/* Toast Notification */}
+      {transferToast && (
+        <div className="bg-emerald-950/90 border border-emerald-500/50 rounded-2xl px-4 py-2.5 flex items-center justify-between text-xs text-emerald-200 shadow-lg shadow-emerald-950/40 animate-in fade-in duration-200">
+          <div className="flex items-center gap-2">
+            <div className="w-5 h-5 rounded-full bg-emerald-500 text-neutral-950 flex items-center justify-center font-bold text-xs">
+              ✓
+            </div>
+            <span className="font-semibold">{transferToast}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setTransferToast(null)}
+            className="p-1 text-emerald-400 hover:text-emerald-100 rounded-lg hover:bg-emerald-900/40 transition-colors"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {/* ========================================================= */}
       {/* 1. HORIZONTAL TABLE TABS (តុ១, តុ២, តុ៣,...)               */}
       {/* ========================================================= */}
@@ -329,14 +427,28 @@ export default function POSView({
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setIsAddingTable(!isAddingTable)}
-            className="text-amber-400 hover:text-amber-300 font-bold text-xs flex items-center gap-1 transition-colors"
-          >
-            <PlusCircle className="w-3.5 h-3.5" />
-            <span>+ បន្ថែមតុ</span>
-          </button>
+          <div className="flex items-center gap-2">
+            {currentTableOrders.length > 0 && (
+              <button
+                type="button"
+                onClick={handleOpenTransferModal}
+                className="px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/30 text-xs font-semibold flex items-center gap-1 transition-colors"
+                title={`ផ្ទេរមុខម្ហូបទាំងអស់ពី ${currentTable} ទៅតុផ្សេង (រើទៅតុធំជាង)`}
+              >
+                <ArrowRightLeft className="w-3.5 h-3.5" />
+                <span>ផ្ទេរ {currentTable}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setIsAddingTable(!isAddingTable)}
+              className="text-amber-400 hover:text-amber-300 font-bold text-xs flex items-center gap-1 transition-colors"
+            >
+              <PlusCircle className="w-3.5 h-3.5" />
+              <span>+ បន្ថែមតុ</span>
+            </button>
+          </div>
         </div>
 
         {/* Tab Strip with smooth horizontal scroll */}
@@ -762,15 +874,26 @@ export default function POSView({
               </div>
 
               {currentTableOrders.length > 0 && (
-                <button
-                  type="button"
-                  onClick={handleClearCurrentTableBill}
-                  className="p-1 rounded-lg text-neutral-400 hover:text-red-400 hover:bg-neutral-800 transition-colors text-xs flex items-center gap-1"
-                  title="សំអាតបុង"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>សំអាត</span>
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleOpenTransferModal}
+                    className="px-2.5 py-1 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-amber-400 hover:text-amber-300 transition-colors text-xs font-semibold flex items-center gap-1 border border-neutral-700/80 shadow-sm"
+                    title={`ផ្ទេរមុខម្ហូបទាំងអស់ពី ${currentTable} ទៅតុផ្សេង (រើទៅតុធំ)`}
+                  >
+                    <ArrowRightLeft className="w-3.5 h-3.5" />
+                    <span>ផ្ទេរតុ</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleClearCurrentTableBill}
+                    className="p-1 rounded-lg text-neutral-400 hover:text-red-400 hover:bg-neutral-800 transition-colors text-xs flex items-center gap-1"
+                    title="សំអាតបុង"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>សំអាត</span>
+                  </button>
+                </div>
               )}
             </div>
 
@@ -1035,6 +1158,223 @@ export default function POSView({
               >
                 <Check className="w-3.5 h-3.5" />
                 <span>បញ្ចប់ការលក់ & បោះពុម្ព</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================= */}
+      {/* 4. TRANSFER TABLE MODAL (ផ្ទេរតុ / រើភ្ញៀវទៅតុធំជាង)     */}
+      {/* ========================================================= */}
+      {isTransferModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in duration-150">
+          <div className="relative w-full max-w-lg bg-neutral-900 border border-neutral-700 rounded-2xl p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto scrollbar-thin">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between border-b border-neutral-800 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
+                  <ArrowRightLeft className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-neutral-100">
+                    ផ្ទេរមុខម្ហូប / ប្តូរតុ (Transfer Table)
+                  </h3>
+                  <p className="text-[11px] text-neutral-400">
+                    រើភ្ញៀវពី <span className="text-amber-400 font-semibold">{currentTable}</span> ទៅតុធំជាង ឬតុទំនេរផ្សេងទៀត
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsTransferModalOpen(false)}
+                className="p-1 rounded-lg text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800 transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Current Source Order Details */}
+            <div className="p-3 bg-neutral-850 rounded-xl border border-neutral-800 space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-neutral-400">តុដើមដែលត្រូវផ្ទេរ:</span>
+                <span className="font-bold text-amber-400 px-2 py-0.5 rounded-lg bg-neutral-900 border border-neutral-700">
+                  {currentTable}
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-neutral-400">ចំនួនកុម្ម៉ង់:</span>
+                <span className="font-semibold text-neutral-200 tabular-nums">
+                  {currentTableOrders.length} មុខ · សរុប {formatKHR(totalAmount)} ({formatUSD(totalAmount)})
+                </span>
+              </div>
+
+              {/* Items preview */}
+              <div className="pt-1.5 border-t border-neutral-800/80 text-[11px] text-neutral-400 flex flex-wrap gap-1.5">
+                {currentTableOrders.slice(0, 4).map((it) => (
+                  <span
+                    key={it.itemId}
+                    className="px-2 py-0.5 rounded-md bg-neutral-900 border border-neutral-800 text-neutral-300"
+                  >
+                    {it.name} x{it.quantity}
+                  </span>
+                ))}
+                {currentTableOrders.length > 4 && (
+                  <span className="px-2 py-0.5 rounded-md bg-neutral-900 text-amber-400 font-medium">
+                    +{currentTableOrders.length - 4} មុខទៀត
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Target Table Selector */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-bold text-neutral-200">
+                  ជ្រើសរើសតុគោលដៅ (តុដែលត្រូវរើទៅ):
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setIsCreatingTransferTable(!isCreatingTransferTable)}
+                  className="text-amber-400 hover:text-amber-300 text-xs font-semibold flex items-center gap-1"
+                >
+                  <PlusCircle className="w-3.5 h-3.5" />
+                  <span>+ បង្កើតតុថ្មី</span>
+                </button>
+              </div>
+
+              {/* Inline create new table form */}
+              {isCreatingTransferTable && (
+                <form
+                  onSubmit={handleCreateAndSelectTransferTable}
+                  className="flex items-center gap-2 p-2 bg-neutral-850 rounded-xl border border-amber-500/40"
+                >
+                  <input
+                    type="text"
+                    required
+                    autoFocus
+                    value={newTransferTableName}
+                    onChange={(e) => setNewTransferTableName(e.target.value)}
+                    placeholder="វាយឈ្មោះតុ (ឧ. តុ ៦, តុ ធំ ១)..."
+                    className="flex-1 bg-neutral-900 border border-neutral-700 rounded-lg px-3 py-1 text-xs text-neutral-100 focus:outline-none focus:border-amber-500"
+                  />
+                  <button
+                    type="submit"
+                    className="px-3 py-1 bg-amber-500 hover:bg-amber-600 text-neutral-950 font-bold text-xs rounded-lg transition-colors whitespace-nowrap"
+                  >
+                    បង្កើត & ជ្រើសរើស
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsCreatingTransferTable(false)}
+                    className="p-1 text-neutral-400 hover:text-neutral-200"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </form>
+              )}
+
+              {/* Grid of tables */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-48 overflow-y-auto scrollbar-thin p-0.5">
+                {tablesList
+                  .filter((tbl) => tbl !== currentTable)
+                  .map((tbl) => {
+                    const items = ordersByTable[tbl] || [];
+                    const isOccupied = items.length > 0;
+                    const isSelected = targetTableForTransfer === tbl;
+                    const tblTotal = items.reduce(
+                      (acc, it) => acc + it.sellingPrice * it.quantity,
+                      0
+                    );
+
+                    return (
+                      <button
+                        key={tbl}
+                        type="button"
+                        onClick={() => setTargetTableForTransfer(tbl)}
+                        className={`p-2.5 rounded-xl border text-left transition-all relative flex flex-col justify-between ${
+                          isSelected
+                            ? 'bg-amber-500 text-neutral-950 border-amber-400 shadow-md ring-2 ring-amber-400/40 font-bold'
+                            : isOccupied
+                            ? 'bg-neutral-850 text-neutral-300 border-amber-500/40 hover:bg-neutral-800'
+                            : 'bg-neutral-850 text-neutral-200 border-neutral-800 hover:border-neutral-700 hover:bg-neutral-800'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between w-full">
+                          <span className="text-xs font-bold">{tbl}</span>
+                          {isSelected && <Check className="w-3.5 h-3.5 text-neutral-950" />}
+                        </div>
+                        <div className="mt-1 text-[10px]">
+                          {isOccupied ? (
+                            <span
+                              className={`${
+                                isSelected ? 'text-neutral-950' : 'text-amber-400'
+                              } font-medium block truncate`}
+                            >
+                              {items.length} មុខ · {formatKHR(tblTotal)}
+                            </span>
+                          ) : (
+                            <span
+                              className={`${
+                                isSelected ? 'text-neutral-900/80' : 'text-emerald-400'
+                              } font-medium`}
+                            >
+                              ● ទំនេរ (ទំនេរស្រាប់)
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+              </div>
+            </div>
+
+            {/* Transfer Consequence Hint */}
+            {targetTableForTransfer && (
+              <div
+                className={`p-3 rounded-xl border text-xs space-y-1 ${
+                  (ordersByTable[targetTableForTransfer]?.length || 0) > 0
+                    ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+                    : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                }`}
+              >
+                <div className="font-semibold flex items-center gap-1.5">
+                  <ArrowRight className="w-3.5 h-3.5" />
+                  <span>
+                    {(ordersByTable[targetTableForTransfer]?.length || 0) > 0
+                      ? `តុ "${targetTableForTransfer}" មានកុម្ម៉ង់ស្រាប់ (${ordersByTable[targetTableForTransfer]?.length} មុខ)៖`
+                      : `តុ "${targetTableForTransfer}" កំពុងទំនេរ៖`}
+                  </span>
+                </div>
+                <p className="text-[11px] leading-relaxed text-neutral-300">
+                  {(ordersByTable[targetTableForTransfer]?.length || 0) > 0
+                    ? `មុខម្ហូបទាំងអស់ចំនួន ${currentTableOrders.length} មុខពី "${currentTable}" នឹងត្រូវបូកបញ្ចូលគ្នា (Merge) ជាមួយកុម្ម៉ង់ចាស់ក្នុង "${targetTableForTransfer}" ហើយ "${currentTable}" នឹងទំនេរវិញ។`
+                    : `មុខម្ហូបទាំងអស់ចំនួន ${currentTableOrders.length} មុខ នឹងត្រូវរើទៅកាន់ "${targetTableForTransfer}" ទាំងស្រុង ហើយ "${currentTable}" នឹងទំនេរវិញ។`}
+                </p>
+              </div>
+            )}
+
+            {/* Action Buttons */}
+            <div className="flex items-center gap-2 pt-2 border-t border-neutral-800">
+              <button
+                type="button"
+                onClick={() => setIsTransferModalOpen(false)}
+                className="flex-1 px-3 py-2 rounded-xl border border-neutral-700 text-neutral-300 hover:bg-neutral-800 text-xs font-semibold transition-colors"
+              >
+                បោះបង់
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmTransfer}
+                disabled={!targetTableForTransfer || targetTableForTransfer === currentTable}
+                className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-40 text-neutral-950 text-xs font-bold transition-colors shadow-md shadow-amber-500/20"
+              >
+                <ArrowRightLeft className="w-3.5 h-3.5" />
+                <span>
+                  {targetTableForTransfer
+                    ? `ផ្ទេរទៅ ${targetTableForTransfer}`
+                    : 'សូមជ្រើសរើសតុ'}
+                </span>
               </button>
             </div>
           </div>
