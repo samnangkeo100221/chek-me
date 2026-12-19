@@ -1,5 +1,20 @@
 import type { Metadata } from 'next';
+import { Kantumruy_Pro, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
+
+const kantumruyPro = Kantumruy_Pro({
+  subsets: ['khmer', 'latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-kantumruy',
+  display: 'swap',
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-jetbrains-mono',
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
   title: 'អាហារដ្ឋាន ចឹកមី - Food POS',
@@ -18,11 +33,13 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="km" className="dark theme-midnight" data-theme="dark" suppressHydrationWarning>
-      <body
-        className="font-['Kantumruy_Pro',sans-serif] antialiased min-h-screen"
-        suppressHydrationWarning
-      >
+    <html
+      lang="km"
+      className={`dark theme-midnight ${kantumruyPro.variable} ${jetbrainsMono.variable}`}
+      data-theme="dark"
+      suppressHydrationWarning
+    >
+      <body className="font-sans antialiased min-h-screen" suppressHydrationWarning>
         {children}
       </body>
     </html>

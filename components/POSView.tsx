@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo, useRef } from 'react';
 import { FoodItem, OrderItem, SaleReceipt } from '@/lib/types';
-import { formatKHR, formatUSD, DEFAULT_TABLES } from '@/lib/data';
+import { formatKHR, formatUSD, DEFAULT_TABLES, getTableCapacityMeta } from '@/lib/data';
 import ConfirmDialog from './ConfirmDialog';
 import {
   Plus,
@@ -24,6 +24,9 @@ import {
   ArrowRight,
   Delete,
   CheckCircle2,
+  Users,
+  Crown,
+  ShoppingBag,
 } from 'lucide-react';
 
 interface POSViewProps {
@@ -646,18 +649,26 @@ export default function POSView({
           </div>
         </div>
 
-        {/* Tab Strip with smooth horizontal scroll */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-thin">
+        {/* Tab Strip with smooth horizontal scroll (extra padding prevents hover-zoom clipping) */}
+        <div className="flex items-center gap-2 overflow-x-auto py-2 px-1 scrollbar-thin">
           {tablesList.map((tbl) => {
             const items = ordersByTable[tbl] || [];
             const isOccupied = items.length > 0;
             const isSelected = tbl === currentTable;
             const tableTotal = items.reduce((acc, it) => acc + it.sellingPrice * it.quantity, 0);
+            const cap = getTableCapacityMeta(tbl);
+
+            const CapacityIcon =
+              cap.kind === 'vip'
+                ? Crown
+                : cap.kind === 'takeaway'
+                ? ShoppingBag
+                : Users;
 
             return (
               <div
                 key={tbl}
-                className={`group flex items-center rounded-xl text-xs font-semibold whitespace-nowrap transition-all duration-150 shrink-0 border ${
+                className={`theme-card table-card-interactive group relative flex items-center rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 border ${
                   isSelected
                     ? 'bg-amber-500 text-neutral-950 border-amber-400 shadow-md shadow-amber-500/25 ring-2 ring-amber-400/40'
                     : isOccupied
@@ -673,28 +684,99 @@ export default function POSView({
                     setIsFreshQty(true);
                     setIsCatalogCollapsed(false);
                   }}
-                  className="flex items-center gap-2 px-3 py-1.5"
+                  className="flex items-center gap-2.5 px-3 py-2 text-left"
                 >
-                  <span>{tbl}</span>
-                  {isOccupied ? (
-                    <span
-                      className={`text-[10px] px-1.5 py-0.2 rounded-md font-bold tabular-nums ${
-                        isSelected
-                          ? 'bg-neutral-950 text-amber-400'
-                          : 'bg-amber-500 text-neutral-950'
-                      }`}
-                    >
-                      {items.length} មុខ · {formatKHR(tableTotal)}
-                    </span>
-                  ) : (
-                    <span
-                      className={`text-[10px] font-normal ${
-                        isSelected ? 'text-neutral-900/80' : 'text-emerald-500'
-                      }`}
-                    >
-                      (ទំនេរ)
-                    </span>
-                  )}
+                  {/* Visual Capacity Icon Badge */}
+                  <span
+                    className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border transition-transform duration-200 group-hover:scale-110"
+                    style={
+                      isSelected
+                        ? {
+                            backgroundColor: 'rgba(0,0,0,0.16)',
+                            borderColor: 'rgba(0,0,0,0.14)',
+                            color: 'var(--t-accent-on-solid)',
+                          }
+                        : isOccupied
+                        ? {
+                            backgroundColor: 'var(--t-accent-soft)',
+                            borderColor: 'var(--t-accent-soft-border)',
+                            color: 'var(--t-accent)',
+                          }
+                        : {
+                            backgroundColor: 'var(--t-emerald-soft)',
+                            borderColor: 'var(--t-emerald-border)',
+                            color: 'var(--t-emerald-text)',
+                          }
+                    }
+                    title={`ចំណុះ: ${cap.labelKm}`}
+                  >
+                    <CapacityIcon className="w-3.5 h-3.5" />
+                  </span>
+
+                  {/* Table Name + Status & Seat Capacity Row */}
+                  <div className="flex flex-col items-start gap-0.5">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-bold leading-none">{tbl}</span>
+                      <span
+                        className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9px] font-bold leading-none border"
+                        style={
+                          isSelected
+                            ? {
+                                backgroundColor: 'rgba(0,0,0,0.14)',
+                                borderColor: 'rgba(0,0,0,0.1)',
+                                color: 'var(--t-accent-on-solid)',
+                              }
+                            : cap.kind === 'vip'
+                            ? {
+                                backgroundColor: 'var(--t-amber-soft)',
+                                borderColor: 'var(--t-amber-border)',
+                                color: 'var(--t-amber-text)',
+                              }
+                            : {
+                                backgroundColor: 'var(--t-surface-elevated)',
+                                borderColor: 'var(--t-border-strong)',
+                                color: 'var(--t-text-muted)',
+                              }
+                        }
+                      >
+                        {cap.labelKm}
+                      </span>
+                    </div>
+
+                    {isOccupied ? (
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className="w-1.5 h-1.5 rounded-full animate-pulse"
+                          style={{
+                            backgroundColor: isSelected ? 'var(--t-accent-on-solid)' : 'var(--t-amber)',
+                          }}
+                        />
+                        <span
+                          className={`text-[10px] px-1.5 py-0.2 rounded-md font-bold tabular-nums leading-tight ${
+                            isSelected
+                              ? 'bg-neutral-950 text-amber-400'
+                              : 'bg-amber-500 text-neutral-950'
+                          }`}
+                        >
+                          {items.length} មុខ · {formatKHR(tableTotal)}
+                        </span>
+                      </div>
+                    ) : (
+                      <span
+                        className={`inline-flex items-center gap-1 text-[10px] font-medium leading-tight ${
+                          isSelected ? 'text-neutral-900/80' : 'text-emerald-500'
+                        }`}
+                      >
+                        <span
+                          className="w-1.5 h-1.5 rounded-full"
+                          style={{
+                            backgroundColor: isSelected ? 'currentColor' : 'var(--t-emerald)',
+                          }}
+                        />
+                        ទំនេរ
+                      </span>
+                    )}
+                  </div>
                 </button>
 
                 {tablesList.length > 1 && (
@@ -704,7 +786,7 @@ export default function POSView({
                       e.stopPropagation();
                       handleRequestDeleteTable(tbl);
                     }}
-                    className={`pr-2 pl-0.5 py-1.5 opacity-60 hover:opacity-100 transition-opacity ${
+                    className={`pr-2 pl-0.5 py-2 opacity-60 hover:opacity-100 transition-opacity ${
                       isSelected ? 'text-neutral-950' : 'text-red-400'
                     }`}
                     title={`លុប ${tbl}`}
@@ -910,45 +992,20 @@ export default function POSView({
             isCatalogCollapsed ? 'lg:col-span-12' : 'lg:col-span-5 xl:col-span-5'
           } space-y-3`}
         >
-          {/* 1. កាតលក់ (Active Sales Card / Item Action Box) */}
+          {/* 1. កាតលក់ (Ultra-Compact Active Sales Card with Add-to-Table inside Numpad) */}
           <div
             ref={salesCardRef}
-            className={`border rounded-2xl p-3.5 shadow-md transition-all ${
+            className={`border rounded-2xl p-2.5 shadow-md transition-all ${
               activeFood
                 ? 'bg-neutral-850 border-amber-500/60 ring-1 ring-amber-500/20'
                 : 'bg-neutral-850/60 border-neutral-800'
             }`}
           >
-            <div className="flex items-center justify-between pb-2 border-b border-neutral-800">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-neutral-200">
-                  កាតលក់: <span className="text-amber-400">{currentTable}</span>
-                </span>
-                {isActiveAlreadyInBill && (
-                  <span className="text-[10px] px-2 py-0.2 rounded-full bg-emerald-500/20 text-emerald-400 font-semibold border border-emerald-500/30">
-                    មានក្នុង {currentTable}
-                  </span>
-                )}
-              </div>
-              {activeFood && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveFood(null);
-                    setIsCatalogCollapsed(false);
-                  }}
-                  className="text-xs text-neutral-400 hover:text-neutral-200"
-                >
-                  បិទកាត
-                </button>
-              )}
-            </div>
-
             {activeFood ? (
-              <div className="mt-3 space-y-3">
-                {/* Horizontal dish header */}
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-xl bg-neutral-900 overflow-hidden shrink-0 border border-neutral-700">
+              <div className="space-y-2">
+                {/* Row 1: Combined Header + Dish Info + Table Badge + Delete + Close */}
+                <div className="flex items-center gap-2 pb-1.5 border-b border-neutral-800">
+                  <div className="w-9 h-9 rounded-lg bg-neutral-900 overflow-hidden shrink-0 border border-neutral-700">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={activeFood.image}
@@ -957,211 +1014,243 @@ export default function POSView({
                     />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <h4 className="text-sm font-bold text-neutral-100 truncate">
-                      {activeFood.name}
-                    </h4>
-                    <div className="flex items-center gap-2 text-xs text-neutral-400">
-                      <span>{activeFood.category}</span>
+                    <div className="flex items-center gap-1.5">
+                      <h4 className="text-xs sm:text-sm font-bold text-neutral-100 truncate leading-tight">
+                        {activeFood.name}
+                      </h4>
+                      <span
+                        className="text-[10px] px-1.5 py-0.5 rounded-md font-bold border shrink-0 leading-none"
+                        style={{
+                          backgroundColor: 'var(--t-accent-soft)',
+                          borderColor: 'var(--t-accent-soft-border)',
+                          color: 'var(--t-accent)',
+                        }}
+                      >
+                        {currentTable}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-neutral-400 leading-tight mt-0.5">
+                      <span className="truncate">{activeFood.category}</span>
                       <span>·</span>
                       <span className="font-bold text-amber-400 tabular-nums">
                         {formatKHR(activeFood.sellingPrice)}
                       </span>
+                      <span className="text-[10px] tabular-nums">
+                        ({formatUSD(activeSellingPrice)})
+                      </span>
                     </div>
                   </div>
+                  {isActiveAlreadyInBill && (
+                    <button
+                      type="button"
+                      onClick={handleRemoveActiveFromBill}
+                      className="w-7 h-7 rounded-lg border border-red-500/40 text-red-400 hover:bg-red-500/10 flex items-center justify-center shrink-0 transition-colors"
+                      title="លុបចេញពីបុង"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveFood(null);
+                      setIsCatalogCollapsed(false);
+                    }}
+                    className="w-7 h-7 rounded-lg border border-neutral-700 bg-neutral-900 text-neutral-300 hover:text-neutral-100 flex items-center justify-center shrink-0 transition-colors"
+                    title="បិទកាត"
+                    aria-label="បិទកាត"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
                 </div>
 
-                {/* Quantity Controls + Digits 1,2,3,4,5,6,7,8,9,0 Keypad */}
-                <div className="bg-neutral-900 p-2.5 rounded-xl border border-neutral-800 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs text-neutral-300 font-medium">ចំនួន:</span>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsFreshQty(false);
-                          setActiveQuantity((q) => Math.max(1, q - 1));
-                        }}
-                        className="w-8 h-8 rounded-lg bg-neutral-800 flex items-center justify-center text-neutral-300 hover:bg-neutral-700 transition-colors"
-                      >
-                        <Minus className="w-3.5 h-3.5" />
-                      </button>
-                      <input
-                        type="number"
-                        min="1"
-                        value={activeQuantity}
-                        onChange={(e) => {
-                          setIsFreshQty(false);
-                          setActiveQuantity(Math.max(1, parseInt(e.target.value) || 1));
-                        }}
-                        className="w-14 text-center bg-transparent text-base font-bold text-neutral-100 tabular-nums focus:outline-none"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsFreshQty(false);
-                          setActiveQuantity((q) => q + 1);
-                        }}
-                        className="w-8 h-8 rounded-lg bg-neutral-800 flex items-center justify-center text-neutral-300 hover:bg-neutral-700 transition-colors"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+                {/* Row 2: Qty Controls & Editable Selling Price side-by-side */}
+                <div className="grid grid-cols-2 gap-1.5">
+                  {/* Qty Box */}
+                  <div className="bg-neutral-900 px-2 py-1.5 rounded-xl border border-neutral-800 flex items-center justify-between gap-1">
+                    <span className="text-[11px] font-bold text-neutral-300 shrink-0 hidden sm:inline">
+                      ចំនួន:
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsFreshQty(false);
+                        setActiveQuantity((q) => Math.max(1, q - 1));
+                      }}
+                      className="w-7 h-7 rounded-lg bg-neutral-800 border border-neutral-700 flex items-center justify-center text-neutral-200 hover:bg-neutral-700 shrink-0 transition-colors"
+                      aria-label="បន្ថយចំនួន"
+                    >
+                      <Minus className="w-3.5 h-3.5" />
+                    </button>
+                    <input
+                      type="number"
+                      min="1"
+                      value={activeQuantity}
+                      onChange={(e) => {
+                        setIsFreshQty(false);
+                        setActiveQuantity(Math.max(1, parseInt(e.target.value) || 1));
+                      }}
+                      className="w-full min-w-0 text-center bg-transparent text-sm font-extrabold text-neutral-100 tabular-nums focus:outline-none"
+                      aria-label="ចំនួន"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsFreshQty(false);
+                        setActiveQuantity((q) => q + 1);
+                      }}
+                      className="w-7 h-7 rounded-lg bg-neutral-800 border border-neutral-700 flex items-center justify-center text-neutral-200 hover:bg-neutral-700 shrink-0 transition-colors"
+                      aria-label="បន្ថែមចំនួន"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
                     <button
                       type="button"
                       onClick={() => {
                         setActiveQuantity(1);
                         setIsFreshQty(true);
                       }}
-                      className="px-2 py-1 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-[11px] font-semibold text-neutral-400 hover:text-neutral-200 border border-neutral-700 transition-colors"
-                      title="កំណត់ឡើងវិញ"
+                      className="w-6 h-7 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-[11px] font-bold text-neutral-300 border border-neutral-700 shrink-0 transition-colors"
+                      title="កំណត់ចំនួនឡើងវិញ"
                     >
                       C
                     </button>
                   </div>
 
-                  {/* Full Number Buttons: 1, 2, 3, 4, 5, 6, 7, 8, 9, 0 + Backspace */}
-                  <div className="grid grid-cols-6 gap-1.5">
-                    {[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((num) => (
-                      <button
-                        key={num}
-                        type="button"
-                        onClick={() => handleQuantityDigit(num)}
-                        className={`h-8 rounded-lg text-xs font-bold tabular-nums border transition-all ${
-                          activeQuantity === num
-                            ? 'bg-amber-500 text-neutral-950 border-amber-500 shadow-sm'
-                            : 'bg-neutral-800 text-neutral-200 border-neutral-700 hover:border-amber-500/50 hover:text-amber-400'
-                        }`}
-                      >
-                        {num}
-                      </button>
-                    ))}
-                    <button
-                      type="button"
-                      onClick={handleQuantityBackspace}
-                      className="col-span-2 h-8 rounded-lg text-xs font-semibold border border-neutral-700 bg-neutral-800 text-neutral-300 hover:border-red-500/50 hover:text-red-400 flex items-center justify-center gap-1 transition-colors"
-                      title="លុបលេខចុងក្រោយ"
-                    >
-                      <Delete className="w-3.5 h-3.5" />
-                      <span>លុប</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Editable Selling Price (កែប្រែថ្លៃលក់) */}
-                <div className="bg-neutral-900 p-2.5 rounded-xl border border-neutral-800 space-y-1.5">
-                  <div className="flex items-center justify-between text-xs">
-                    <label className="text-neutral-300 font-medium flex items-center gap-1.5">
-                      <Edit2 className="w-3 h-3 text-amber-400" />
-                      <span>ថ្លៃលក់ (៛):</span>
-                    </label>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[11px] text-neutral-400 tabular-nums">
-                        {formatUSD(activeSellingPrice)}
-                      </span>
-                      {isPriceModified && (
-                        <button
-                          type="button"
-                          onClick={() => setActiveSellingPrice(activeFood.sellingPrice)}
-                          className="text-[10px] font-semibold text-amber-400 hover:underline flex items-center gap-0.5"
-                          title="ត្រឡប់ទៅតម្លៃដើម"
-                        >
-                          <RotateCcw className="w-2.5 h-2.5" />
-                          តម្លៃដើម
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1.5">
+                  {/* Selling Price Box */}
+                  <div className="bg-neutral-900 px-2 py-1.5 rounded-xl border border-neutral-800 flex items-center justify-between gap-1">
                     <button
                       type="button"
                       onClick={() => setActiveSellingPrice((p) => Math.max(0, p - 500))}
-                      className="px-2 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-[11px] font-semibold text-neutral-300 tabular-nums transition-colors"
+                      className="w-7 h-7 rounded-lg bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-[11px] font-bold text-neutral-200 shrink-0 transition-colors"
+                      title="-500៛"
                     >
-                      -500
+                      −
                     </button>
-                    <input
-                      type="number"
-                      step="500"
-                      min="0"
-                      value={activeSellingPrice}
-                      onChange={(e) => setActiveSellingPrice(Math.max(0, parseFloat(e.target.value) || 0))}
-                      className="flex-1 min-w-0 bg-neutral-850 border border-neutral-700 rounded-lg px-3 py-1.5 text-center text-sm font-bold text-amber-400 tabular-nums focus:outline-none focus:border-amber-500"
-                    />
+                    <div className="flex-1 min-w-0 flex items-center justify-center gap-0.5">
+                      <input
+                        type="number"
+                        step="500"
+                        min="0"
+                        value={activeSellingPrice}
+                        onChange={(e) =>
+                          setActiveSellingPrice(Math.max(0, parseFloat(e.target.value) || 0))
+                        }
+                        className="w-full min-w-0 bg-transparent text-center text-sm font-extrabold text-amber-400 tabular-nums focus:outline-none"
+                        aria-label="ថ្លៃលក់"
+                      />
+                      <span className="text-[10px] font-bold text-amber-400 shrink-0">៛</span>
+                    </div>
                     <button
                       type="button"
                       onClick={() => setActiveSellingPrice((p) => p + 500)}
-                      className="px-2 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-[11px] font-semibold text-neutral-300 tabular-nums transition-colors"
+                      className="w-7 h-7 rounded-lg bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-[11px] font-bold text-neutral-200 shrink-0 transition-colors"
+                      title="+500៛"
                     >
-                      +500
+                      +
                     </button>
+                    {isPriceModified && (
+                      <button
+                        type="button"
+                        onClick={() => setActiveSellingPrice(activeFood.sellingPrice)}
+                        className="w-6 h-7 rounded-lg border border-amber-500/40 text-amber-400 flex items-center justify-center shrink-0 hover:bg-amber-500/10 transition-colors"
+                        title={`ត្រឡប់តម្លៃដើម (${formatKHR(activeFood.sellingPrice)})`}
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                      </button>
+                    )}
                   </div>
-                  {isPriceModified && (
-                    <div className="text-[10px] text-amber-400 flex items-center justify-between">
-                      <span>បានកែប្រែថ្លៃលក់ (ដើម: {formatKHR(activeFood.sellingPrice)})</span>
-                      <span className="font-mono">{activeMarginPercent}% margin</span>
-                    </div>
-                  )}
                 </div>
 
-                {/* Optional Note input */}
-                <input
-                  type="text"
-                  value={activeNote}
-                  onChange={(e) => setActiveNote(e.target.value)}
-                  placeholder="ចំណាំបន្ថែម (ឧ. មិនដាក់ម្ទេស, ផ្អែមតិច...)"
-                  className="w-full bg-neutral-900 border border-neutral-700 rounded-xl px-3 py-1.5 text-xs text-neutral-200 placeholder:text-neutral-500 focus:outline-none focus:border-amber-500"
-                />
+                {/* Row 3: Ultra-Compact Numpad (0-9, ⌫) WITH Add-to-Table Button INSIDE! */}
+                <div className="grid grid-cols-7 gap-1">
+                  {[1, 2, 3, 4, 5, 6].map((num) => (
+                    <button
+                      key={num}
+                      type="button"
+                      onClick={() => handleQuantityDigit(num)}
+                      className={`h-8 rounded-lg text-xs font-extrabold tabular-nums border transition-all ${
+                        activeQuantity === num
+                          ? 'bg-amber-500 text-neutral-950 border-amber-500 shadow-sm'
+                          : 'bg-neutral-900 text-neutral-100 border-neutral-700 hover:border-amber-500/60 hover:text-amber-400'
+                      }`}
+                    >
+                      {num}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={handleQuantityBackspace}
+                    className="h-8 rounded-lg text-xs font-bold border border-neutral-700 bg-neutral-900 text-neutral-200 hover:border-red-500/50 hover:text-red-400 flex items-center justify-center transition-colors"
+                    title="លុបលេខចុងក្រោយ"
+                    aria-label="លុបលេខចុងក្រោយ"
+                  >
+                    <Delete className="w-4 h-4" />
+                  </button>
 
-                {/* Subtotal & Profit strip */}
-                <div className="flex items-center justify-between p-2.5 bg-neutral-900 rounded-xl border border-neutral-800 text-xs">
-                  <div>
-                    <span className="text-neutral-400 text-[11px] block">សរុប:</span>
-                    <span className="font-bold text-neutral-100 tabular-nums">
+                  {[7, 8, 9, 0].map((num) => (
+                    <button
+                      key={num}
+                      type="button"
+                      onClick={() => handleQuantityDigit(num)}
+                      className={`h-8 rounded-lg text-xs font-extrabold tabular-nums border transition-all ${
+                        activeQuantity === num
+                          ? 'bg-amber-500 text-neutral-950 border-amber-500 shadow-sm'
+                          : 'bg-neutral-900 text-neutral-100 border-neutral-700 hover:border-amber-500/60 hover:text-amber-400'
+                      }`}
+                    >
+                      {num}
+                    </button>
+                  ))}
+
+                  {/* Integrated Add/Update Table Button inside Numpad */}
+                  <button
+                    type="button"
+                    onClick={handleSaveActiveToBill}
+                    className="col-span-3 h-8 rounded-lg theme-cta text-xs font-extrabold flex items-center justify-center gap-1 px-2 transition-all whitespace-nowrap overflow-hidden"
+                  >
+                    <Check className="w-3.5 h-3.5 shrink-0 stroke-[2.5]" />
+                    <span className="truncate">
+                      {isActiveAlreadyInBill
+                        ? `កែប្រែ ${currentTable}`
+                        : `បញ្ចូល ${currentTable}`}
+                    </span>
+                  </button>
+                </div>
+
+                {/* Row 4: Single-line Note + Subtotal + Profit */}
+                <div className="flex items-center gap-2 pt-0.5">
+                  <input
+                    type="text"
+                    value={activeNote}
+                    onChange={(e) => setActiveNote(e.target.value)}
+                    placeholder="ចំណាំ (មិនម្ទេស, ផ្អែមតិច...)"
+                    className="flex-1 min-w-0 bg-neutral-900 border border-neutral-700 rounded-lg px-2.5 py-1 text-[11px] font-medium text-neutral-100 placeholder:text-neutral-500 focus:outline-none focus:border-amber-500"
+                  />
+                  <div className="shrink-0 flex items-center gap-2 px-2 py-1 rounded-lg bg-neutral-900 border border-neutral-800 text-[11px]">
+                    <span className="font-extrabold text-neutral-100 tabular-nums">
                       {formatKHR(activeSubtotal)}
                     </span>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-neutral-400 text-[11px] block">ចំណេញ ({activeMarginPercent}%):</span>
                     <span
-                      className="font-bold tabular-nums"
-                      style={{ color: activeProfit >= 0 ? 'var(--t-emerald-text)' : 'var(--t-rose-text)' }}
+                      className="font-extrabold tabular-nums"
+                      style={{
+                        color: activeProfit >= 0 ? 'var(--t-emerald-text)' : 'var(--t-rose-text)',
+                      }}
                     >
                       {activeProfit >= 0 ? '+' : ''}
                       {formatKHR(activeProfit)}
                     </span>
                   </div>
                 </div>
-
-                {/* Action Buttons: Add to Bill + Remove */}
-                <div className="flex items-center gap-2">
-                  {isActiveAlreadyInBill && (
-                    <button
-                      type="button"
-                      onClick={handleRemoveActiveFromBill}
-                      className="px-3 py-2 rounded-xl border border-red-500/40 text-red-400 hover:bg-red-500/10 text-xs font-semibold transition-colors flex items-center gap-1"
-                      title="លុបចេញ"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>លុប</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={handleSaveActiveToBill}
-                    className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-neutral-950 text-xs font-bold transition-colors shadow-md shadow-amber-500/20"
-                  >
-                    <Check className="w-4 h-4" />
-                    <span>
-                      {isActiveAlreadyInBill
-                        ? `កែប្រែក្នុង ${currentTable}`
-                        : `បញ្ចូលក្នុង ${currentTable}`}
-                    </span>
-                  </button>
-                </div>
               </div>
             ) : (
-              <div className="py-4 text-center text-xs text-neutral-500">
-                <span>ជ្រើសរើសម្ហូបពីបញ្ជី ៣ ជួរ</span>
+              <div className="flex items-center justify-between py-1 px-1 text-xs">
+                <span className="font-bold text-neutral-200">
+                  កាតលក់: <span className="text-amber-400">{currentTable}</span>
+                </span>
+                <span className="font-medium text-neutral-400">
+                  ជ្រើសរើសម្ហូបពីបញ្ជី ៣ ជួរ
+                </span>
               </div>
             )}
           </div>
@@ -1593,7 +1682,7 @@ export default function POSView({
               )}
 
               {/* Grid of tables */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-48 overflow-y-auto scrollbar-thin p-0.5">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-56 overflow-y-auto scrollbar-thin p-1.5">
                 {tablesList
                   .filter((tbl) => tbl !== currentTable)
                   .map((tbl) => {
@@ -1604,13 +1693,20 @@ export default function POSView({
                       (acc, it) => acc + it.sellingPrice * it.quantity,
                       0
                     );
+                    const cap = getTableCapacityMeta(tbl);
+                    const CapacityIcon =
+                      cap.kind === 'vip'
+                        ? Crown
+                        : cap.kind === 'takeaway'
+                        ? ShoppingBag
+                        : Users;
 
                     return (
                       <button
                         key={tbl}
                         type="button"
                         onClick={() => setTargetTableForTransfer(tbl)}
-                        className={`p-2.5 rounded-xl border text-left transition-all relative flex flex-col justify-between ${
+                        className={`theme-card table-card-interactive group p-2.5 rounded-xl border text-left relative flex flex-col justify-between gap-1.5 ${
                           isSelected
                             ? 'bg-amber-500 text-neutral-950 border-amber-400 shadow-md ring-2 ring-amber-400/40 font-bold'
                             : isOccupied
@@ -1618,28 +1714,90 @@ export default function POSView({
                             : 'bg-neutral-850 text-neutral-200 border-neutral-800 hover:border-neutral-700 hover:bg-neutral-800'
                         }`}
                       >
-                        <div className="flex items-center justify-between w-full">
-                          <span className="text-xs font-bold">{tbl}</span>
-                          {isSelected && <Check className="w-3.5 h-3.5 text-neutral-950" />}
+                        <div className="flex items-center justify-between gap-1.5 w-full">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span
+                              className="w-6 h-6 rounded-md flex items-center justify-center shrink-0 border transition-transform duration-200 group-hover:scale-110"
+                              style={
+                                isSelected
+                                  ? {
+                                      backgroundColor: 'rgba(0,0,0,0.16)',
+                                      borderColor: 'rgba(0,0,0,0.12)',
+                                      color: 'var(--t-accent-on-solid)',
+                                    }
+                                  : isOccupied
+                                  ? {
+                                      backgroundColor: 'var(--t-accent-soft)',
+                                      borderColor: 'var(--t-accent-soft-border)',
+                                      color: 'var(--t-accent)',
+                                    }
+                                  : {
+                                      backgroundColor: 'var(--t-emerald-soft)',
+                                      borderColor: 'var(--t-emerald-border)',
+                                      color: 'var(--t-emerald-text)',
+                                    }
+                              }
+                            >
+                              <CapacityIcon className="w-3.5 h-3.5" />
+                            </span>
+                            <span className="text-xs font-bold truncate">{tbl}</span>
+                          </div>
+                          {isSelected && <Check className="w-3.5 h-3.5 shrink-0" />}
                         </div>
-                        <div className="mt-1 text-[10px]">
+
+                        <div className="flex items-center justify-between gap-1 w-full text-[10px]">
                           {isOccupied ? (
                             <span
                               className={`${
                                 isSelected ? 'text-neutral-950' : 'text-amber-400'
-                              } font-medium block truncate`}
+                              } font-medium truncate inline-flex items-center gap-1`}
                             >
+                              <span
+                                className="w-1.5 h-1.5 rounded-full animate-pulse shrink-0"
+                                style={{
+                                  backgroundColor: isSelected
+                                    ? 'var(--t-accent-on-solid)'
+                                    : 'var(--t-amber)',
+                                }}
+                              />
                               {items.length} មុខ · {formatKHR(tblTotal)}
                             </span>
                           ) : (
                             <span
                               className={`${
                                 isSelected ? 'text-neutral-900/80' : 'text-emerald-400'
-                              } font-medium`}
+                              } font-medium inline-flex items-center gap-1`}
                             >
-                              ● ទំនេរ (ទំនេរស្រាប់)
+                              <span
+                                className="w-1.5 h-1.5 rounded-full shrink-0"
+                                style={{
+                                  backgroundColor: isSelected
+                                    ? 'currentColor'
+                                    : 'var(--t-emerald)',
+                                }}
+                              />
+                              ទំនេរ
                             </span>
                           )}
+
+                          <span
+                            className="px-1.5 py-0.5 rounded text-[9px] font-bold border shrink-0"
+                            style={
+                              isSelected
+                                ? {
+                                    backgroundColor: 'rgba(0,0,0,0.14)',
+                                    borderColor: 'rgba(0,0,0,0.1)',
+                                    color: 'var(--t-accent-on-solid)',
+                                  }
+                                : {
+                                    backgroundColor: 'var(--t-surface-elevated)',
+                                    borderColor: 'var(--t-border-strong)',
+                                    color: 'var(--t-text-muted)',
+                                  }
+                            }
+                          >
+                            {cap.labelKm}
+                          </span>
                         </div>
                       </button>
                     );

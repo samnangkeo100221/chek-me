@@ -17,6 +17,53 @@ export const DEFAULT_TABLES = [
   'ខ្ចប់ (Takeaway)',
 ];
 
+export type TableCapacityKind = 'small' | 'medium' | 'large' | 'vip' | 'takeaway';
+
+export interface TableCapacityMeta {
+  kind: TableCapacityKind;
+  seats: number | null;
+  labelKm: string;
+}
+
+const KHMER_DIGITS: Record<string, string> = {
+  '០': '0',
+  '១': '1',
+  '២': '2',
+  '៣': '3',
+  '៤': '4',
+  '៥': '5',
+  '៦': '6',
+  '៧': '7',
+  '៨': '8',
+  '៩': '9',
+};
+
+function parseTableNumber(name: string): number | null {
+  const normalized = name.replace(/[០-៩]/g, (d) => KHMER_DIGITS[d] || d);
+  const match = normalized.match(/\d+/);
+  return match ? parseInt(match[0], 10) : null;
+}
+
+export function getTableCapacityMeta(tableName: string): TableCapacityMeta {
+  const lower = tableName.toLowerCase();
+  if (lower.includes('vip') || tableName.includes('ពិសេស')) {
+    return { kind: 'vip', seats: 12, labelKm: '12 នាក់' };
+  }
+  if (tableName.includes('ខ្ចប់') || lower.includes('takeaway')) {
+    return { kind: 'takeaway', seats: null, labelKm: 'ខ្ចប់' };
+  }
+  if (tableName.includes('ធំ') || tableName.includes('សួន')) {
+    return { kind: 'large', seats: 8, labelKm: '8 នាក់' };
+  }
+  const num = parseTableNumber(tableName);
+  if (num !== null) {
+    if (num <= 4) return { kind: 'small', seats: 4, labelKm: '4 នាក់' };
+    if (num <= 8) return { kind: 'medium', seats: 6, labelKm: '6 នាក់' };
+    return { kind: 'large', seats: 8, labelKm: '8 នាក់' };
+  }
+  return { kind: 'medium', seats: 4, labelKm: '4 នាក់' };
+}
+
 export const DEFAULT_CATEGORIES = [
   'ទាំងអស់',
   'បាយ និង ឆា',
