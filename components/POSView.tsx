@@ -3,6 +3,7 @@
 import React, { useState, useMemo, useRef } from 'react';
 import { FoodItem, OrderItem, SaleReceipt } from '@/lib/types';
 import { formatKHR, formatUSD, DEFAULT_TABLES } from '@/lib/data';
+import ConfirmDialog from './ConfirmDialog';
 import {
   Plus,
   Minus,
@@ -21,41 +22,60 @@ import {
   CreditCard,
   ArrowRightLeft,
   ArrowRight,
+  Delete,
+  CheckCircle2,
 } from 'lucide-react';
 
 interface POSViewProps {
   foodItems: FoodItem[];
   ordersByTable: Record<string, OrderItem[]>;
+  tablesList?: string[];
   activeTable: string;
   onSelectTable: (table: string) => void;
+  onAddTable?: (tableName: string) => void;
+  onDeleteTable?: (tableName: string) => void;
   onUpdateTableOrder: (table: string, items: OrderItem[]) => void;
   onTransferTableOrder?: (sourceTable: string, targetTable: string) => void;
   onCompleteSale: (receipt: SaleReceipt) => void;
 }
 
+type PendingConfirmAction =
+  | { type: 'add-table'; tableName: string; selectForTransfer?: boolean }
+  | { type: 'delete-table'; tableName: string; itemCount: number }
+  | { type: 'clear-table'; tableName: string; itemCount: number };
+
 export default function POSView({
   foodItems,
   ordersByTable,
+  tablesList: externalTablesList,
   activeTable,
   onSelectTable,
+  onAddTable,
+  onDeleteTable,
   onUpdateTableOrder,
   onTransferTableOrder,
   onCompleteSale,
 }: POSViewProps) {
-  // Available tables list
-  const [tablesList, setTablesList] = useState<string[]>(DEFAULT_TABLES);
+  // Available tables list (uses lifted state from page.tsx if supplied)
+  const [localTablesList, setLocalTablesList] = useState<string[]>(DEFAULT_TABLES);
+  const tablesList = externalTablesList && externalTablesList.length > 0 ? externalTablesList : localTablesList;
   const [newTableName, setNewTableName] = useState('');
   const [isAddingTable, setIsAddingTable] = useState(false);
+
+  // Confirm dialog state (for add table, delete table, clear table)
+  const [pendingConfirm, setPendingConfirm] = useState<PendingConfirmAction | null>(null);
 
   // Transfer table state
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
   const [targetTableForTransfer, setTargetTableForTransfer] = useState<string>('');
   const [newTransferTableName, setNewTransferTableName] = useState('');
   const [isCreatingTransferTable, setIsCreatingTransferTable] = useState(false);
-  const [transferToast, setTransferToast] = useState<string | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Ensure activeTable is always valid
-  const currentTable = activeTable || tablesList[0] || 'តុ ១';
+  const currentTable = tablesList.includes(activeTable)
+    ? activeTable
+    : tablesList[0] || 'តុ ១';
 
   // Catalog collapse state (collapses after selecting a dish, re-opens on category pick or after adding)
   const [isCatalogCollapsed, setIsCatalogCollapsed] = useState(false);
@@ -67,6 +87,8 @@ export default function POSView({
   // Active Selected Food for the "កាតលក់"
   const [activeFood, setActiveFood] = useState<FoodItem | null>(null);
   const [activeQuantity, setActiveQuantity] = useState<number>(1);
+  const [isFreshQty, setIsFreshQty] = useState<boolean>(true);
+  const [activeSellingPrice, setActiveSellingPrice] = useState<number>(0);
   const [activeNote, setActiveNote] = useState<string>('');
 
   // Checkout modal
@@ -75,6 +97,13 @@ export default function POSView({
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'khqr' | 'card'>('cash');
 
   const salesCardRef = useRef<HTMLDivElement>(null);
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => {
+      setToastMessage((prev) => (prev === msg ? null : prev));
+    }, 4000);
+  };
 
   // Current order items for the active table
   const currentTableOrders: OrderItem[] = useMemo(() => {
@@ -156,11 +185,14 @@ export default function POSView({
     const existing = currentTableOrders.find((it) => it.itemId === food.id);
     if (existing) {
       setActiveQuantity(existing.quantity);
+      setActiveSellingPrice(existing.sellingPrice);
       setActiveNote(existing.note || '');
     } else {
       setActiveQuantity(1);
+      setActiveSellingPrice(food.sellingPrice);
       setActiveNote('');
     }
+    setIsFreshQty(true);
 
     // ក្រោយចុចរើសម្ហូបរួចលាក់បញ្ជីម្ហូប
     setIsCatalogCollapsed(true);
@@ -170,10 +202,41 @@ export default function POSView({
     }, 50);
   };
 
-  // Add / Update item in the current table's order
+  // Numeric keypad handler for quantity buttons (0-9)
+  const handleQuantityDigit = (digit: number) => {
+    if (isFreshQty) {
+      if (digit === 0) {
+        setActiveQuantity(10);
+      } else {
+        setActiveQuantity(digit);
+      }
+      setIsFreshQty(false);
+      return;
+    }
+    setActiveQuantity((prev) => {
+      const nextStr = `${prev}${digit}`.slice(0, 4);
+      const parsed = parseInt(nextStr, 10);
+      return isNaN(parsed) || parsed <= 0 ? 1 : parsed;
+    });
+  };
+
+  const handleQuantityBackspace = () => {
+    setActiveQuantity((prev) => {
+      const s = String(prev);
+      if (s.length <= 1) {
+        setIsFreshQty(true);
+        return 1;
+      }
+      const next = parseInt(s.slice(0, -1), 10);
+      return isNaN(next) || next <= 0 ? 1 : next;
+    });
+  };
+
+  // Add / Update item in the current table's order (supports custom edited sellingPrice)
   const handleSaveActiveToBill = () => {
     if (!activeFood || activeQuantity <= 0) return;
 
+    const effectiveSellingPrice = Math.max(0, Number(activeSellingPrice) || 0);
     const existingIndex = currentTableOrders.findIndex((it) => it.itemId === activeFood.id);
     let updated: OrderItem[];
 
@@ -182,6 +245,7 @@ export default function POSView({
       updated[existingIndex] = {
         ...updated[existingIndex],
         quantity: activeQuantity,
+        sellingPrice: effectiveSellingPrice,
         note: activeNote.trim() || undefined,
       };
     } else {
@@ -192,7 +256,7 @@ export default function POSView({
         initialLetter: activeFood.initialLetter,
         image: activeFood.image,
         costPrice: activeFood.costPrice,
-        sellingPrice: activeFood.sellingPrice,
+        sellingPrice: effectiveSellingPrice,
         quantity: activeQuantity,
         note: activeNote.trim() || undefined,
       };
@@ -202,6 +266,7 @@ export default function POSView({
     onUpdateTableOrder(currentTable, updated);
     // After adding, clear active food and re-show the 3 columns for picking next item
     setActiveFood(null);
+    setIsFreshQty(true);
     setIsCatalogCollapsed(false);
   };
 
@@ -240,35 +305,127 @@ export default function POSView({
     };
     setActiveFood(foundFood);
     setActiveQuantity(item.quantity);
+    setActiveSellingPrice(item.sellingPrice);
+    setIsFreshQty(true);
     setActiveNote(item.note || '');
     setIsCatalogCollapsed(true);
 
     salesCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
 
-  // Clear entire bill for the active table
-  const handleClearCurrentTableBill = () => {
-    if (currentTableOrders.length === 0) return;
-    if (confirm(`តើលោកអ្នកពិតជាចង់សំអាតបញ្ជីកុម្ម៉ង់សម្រាប់ "${currentTable}" នេះមែនទេ?`)) {
-      onUpdateTableOrder(currentTable, []);
-      setActiveFood(null);
-      setIsCatalogCollapsed(false);
+  // Clear empty or finished table order directly so status returns to idle (ទំនេរ)
+  const handleClearTableToIdle = (targetTable: string = currentTable) => {
+    const items = ordersByTable[targetTable] || [];
+    if (items.length === 0) {
+      // Already idle — still reset local UI state cleanly and notify
+      onUpdateTableOrder(targetTable, []);
+      if (targetTable === currentTable) {
+        setActiveFood(null);
+        setIsFreshQty(true);
+        setIsCatalogCollapsed(false);
+      }
+      showToast(`តុ "${targetTable}" ស្ថិតក្នុងស្ថានភាពទំនេរ (Idle) រួចរាល់ហើយ!`);
+      return;
     }
+
+    setPendingConfirm({
+      type: 'clear-table',
+      tableName: targetTable,
+      itemCount: items.length,
+    });
   };
 
-  // Add new table tab
-  const handleAddTable = (e: React.FormEvent) => {
+  // Request adding a new table tab (ALWAYS goes through confirmation dialog)
+  const handleAddTableSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTableName.trim()) return;
     const formatted = newTableName.trim().startsWith('តុ')
       ? newTableName.trim()
       : `តុ ${newTableName.trim()}`;
-    if (!tablesList.includes(formatted)) {
-      setTablesList([...tablesList, formatted]);
+
+    if (tablesList.includes(formatted)) {
+      showToast(`តុ "${formatted}" មានរួចហើយ!`);
+      onSelectTable(formatted);
+      setNewTableName('');
+      setIsAddingTable(false);
+      return;
     }
-    setNewTableName('');
-    setIsAddingTable(false);
-    onSelectTable(formatted);
+
+    setPendingConfirm({
+      type: 'add-table',
+      tableName: formatted,
+      selectForTransfer: false,
+    });
+  };
+
+  // Request deleting a table (ALWAYS goes through confirmation dialog)
+  const handleRequestDeleteTable = (tableName: string) => {
+    if (tablesList.length <= 1) {
+      showToast('មិនអាចលុបតុចុងក្រោយបានទេ!');
+      return;
+    }
+    const items = ordersByTable[tableName] || [];
+    setPendingConfirm({
+      type: 'delete-table',
+      tableName,
+      itemCount: items.length,
+    });
+  };
+
+  // Execute confirmed dialog action
+  const handleExecuteConfirm = () => {
+    if (!pendingConfirm) return;
+
+    if (pendingConfirm.type === 'add-table') {
+      const formatted = pendingConfirm.tableName;
+      if (onAddTable) {
+        onAddTable(formatted);
+      } else {
+        setLocalTablesList((prev) => (prev.includes(formatted) ? prev : [...prev, formatted]));
+      }
+
+      if (pendingConfirm.selectForTransfer) {
+        setTargetTableForTransfer(formatted);
+        setNewTransferTableName('');
+        setIsCreatingTransferTable(false);
+      } else {
+        setNewTableName('');
+        setIsAddingTable(false);
+        onSelectTable(formatted);
+      }
+      showToast(`បានបន្ថែម "${formatted}" ដោយជោគជ័យ!`);
+    } else if (pendingConfirm.type === 'delete-table') {
+      const tbl = pendingConfirm.tableName;
+      if (onDeleteTable) {
+        onDeleteTable(tbl);
+      } else {
+        setLocalTablesList((prev) => {
+          const next = prev.filter((t) => t !== tbl);
+          if (currentTable === tbl && next.length > 0) {
+            onSelectTable(next[0]);
+          }
+          return next;
+        });
+        onUpdateTableOrder(tbl, []);
+      }
+      if (tbl === currentTable) {
+        setActiveFood(null);
+        setIsFreshQty(true);
+        setIsCatalogCollapsed(false);
+      }
+      showToast(`បានលុប "${tbl}" ចេញពីបញ្ជីដោយជោគជ័យ!`);
+    } else if (pendingConfirm.type === 'clear-table') {
+      const tbl = pendingConfirm.tableName;
+      onUpdateTableOrder(tbl, []);
+      if (tbl === currentTable) {
+        setActiveFood(null);
+        setIsFreshQty(true);
+        setIsCatalogCollapsed(false);
+      }
+      showToast(`បានសំអាត "${tbl}" ត្រឡប់ទៅស្ថានភាពទំនេរ (Idle) រួចរាល់!`);
+    }
+
+    setPendingConfirm(null);
   };
 
   // Open transfer modal with intelligent target selection
@@ -318,25 +475,29 @@ export default function POSView({
     setIsCatalogCollapsed(false);
     setTargetTableForTransfer('');
 
-    setTransferToast(`បានផ្ទេរមុខម្ហូបទាំងអស់ពី "${fromTable}" ទៅកាន់ "${toTable}" ដោយជោគជ័យ!`);
-    setTimeout(() => {
-      setTransferToast(null);
-    }, 4500);
+    showToast(`បានផ្ទេរមុខម្ហូបទាំងអស់ពី "${fromTable}" ទៅកាន់ "${toTable}" ដោយជោគជ័យ!`);
   };
 
-  // Add new table and immediately set as target table in transfer modal
+  // Request adding new table from Transfer modal (ALWAYS goes through confirmation dialog)
   const handleCreateAndSelectTransferTable = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTransferTableName.trim()) return;
     const formatted = newTransferTableName.trim().startsWith('តុ')
       ? newTransferTableName.trim()
       : `តុ ${newTransferTableName.trim()}`;
-    if (!tablesList.includes(formatted)) {
-      setTablesList((prev) => [...prev, formatted]);
+
+    if (tablesList.includes(formatted)) {
+      setTargetTableForTransfer(formatted);
+      setNewTransferTableName('');
+      setIsCreatingTransferTable(false);
+      return;
     }
-    setTargetTableForTransfer(formatted);
-    setNewTransferTableName('');
-    setIsCreatingTransferTable(false);
+
+    setPendingConfirm({
+      type: 'add-table',
+      tableName: formatted,
+      selectForTransfer: true,
+    });
   };
 
   // Bill Totals for active table
@@ -352,11 +513,16 @@ export default function POSView({
 
   const totalProfit = useMemo(() => totalAmount - totalCost, [totalAmount, totalCost]);
 
-  // Active item calculations
-  const activeSubtotal = activeFood ? activeFood.sellingPrice * activeQuantity : 0;
+  // Active item calculations (uses editable activeSellingPrice!)
+  const activeSubtotal = activeFood ? activeSellingPrice * activeQuantity : 0;
   const activeProfit = activeFood
-    ? (activeFood.sellingPrice - activeFood.costPrice) * activeQuantity
+    ? (activeSellingPrice - activeFood.costPrice) * activeQuantity
     : 0;
+  const activeMarginPercent =
+    activeFood && activeSellingPrice > 0
+      ? Math.round(((activeSellingPrice - activeFood.costPrice) / activeSellingPrice) * 100)
+      : 0;
+  const isPriceModified = activeFood ? activeSellingPrice !== activeFood.sellingPrice : false;
   const isActiveAlreadyInBill = activeFood
     ? currentTableOrders.some((it) => it.itemId === activeFood.id)
     : false;
@@ -397,18 +563,23 @@ export default function POSView({
   return (
     <div className="max-w-7xl mx-auto px-3 sm:px-5 py-3 space-y-3">
       {/* Toast Notification */}
-      {transferToast && (
-        <div className="bg-emerald-950/90 border border-emerald-500/50 rounded-2xl px-4 py-2.5 flex items-center justify-between text-xs text-emerald-200 shadow-lg shadow-emerald-950/40 animate-in fade-in duration-200">
+      {toastMessage && (
+        <div
+          className="border rounded-2xl px-4 py-2.5 flex items-center justify-between text-xs shadow-lg animate-in fade-in duration-200"
+          style={{
+            backgroundColor: 'var(--t-emerald-soft)',
+            borderColor: 'var(--t-emerald-border)',
+            color: 'var(--t-emerald-text)',
+          }}
+        >
           <div className="flex items-center gap-2">
-            <div className="w-5 h-5 rounded-full bg-emerald-500 text-neutral-950 flex items-center justify-center font-bold text-xs">
-              ✓
-            </div>
-            <span className="font-semibold">{transferToast}</span>
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span className="font-semibold">{toastMessage}</span>
           </div>
           <button
             type="button"
-            onClick={() => setTransferToast(null)}
-            className="p-1 text-emerald-400 hover:text-emerald-100 rounded-lg hover:bg-emerald-900/40 transition-colors"
+            onClick={() => setToastMessage(null)}
+            className="p-1 rounded-lg hover:opacity-80 transition-opacity"
           >
             <X className="w-4 h-4" />
           </button>
@@ -419,7 +590,7 @@ export default function POSView({
       {/* 1. HORIZONTAL TABLE TABS (តុ១, តុ២, តុ៣,...)               */}
       {/* ========================================================= */}
       <div className="bg-neutral-850 border border-neutral-800 rounded-2xl p-2.5 shadow-sm space-y-2">
-        <div className="flex items-center justify-between text-xs px-1">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs px-1">
           <div className="flex items-center gap-2">
             <span className="font-bold text-neutral-200">Tab តុ:</span>
             <span className="text-[11px] text-amber-400 font-medium">
@@ -427,7 +598,7 @@ export default function POSView({
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center flex-wrap gap-1.5">
             {currentTableOrders.length > 0 && (
               <button
                 type="button"
@@ -440,13 +611,37 @@ export default function POSView({
               </button>
             )}
 
+            {/* Direct Clear / Reset Table to Idle */}
+            <button
+              type="button"
+              onClick={() => handleClearTableToIdle(currentTable)}
+              className="px-2.5 py-1 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-300 border border-neutral-700 text-xs font-semibold flex items-center gap-1 transition-colors"
+              title={`សំអាត "${currentTable}" ឱ្យត្រឡប់ទៅស្ថានភាពទំនេរ (Idle)`}
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>សំអាតតុ</span>
+            </button>
+
+            {/* Delete Active Table */}
+            {tablesList.length > 1 && (
+              <button
+                type="button"
+                onClick={() => handleRequestDeleteTable(currentTable)}
+                className="px-2.5 py-1 rounded-lg border border-red-500/40 text-red-400 hover:bg-red-500/10 text-xs font-semibold flex items-center gap-1 transition-colors"
+                title={`លុប "${currentTable}"`}
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>លុបតុ</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setIsAddingTable(!isAddingTable)}
-              className="text-amber-400 hover:text-amber-300 font-bold text-xs flex items-center gap-1 transition-colors"
+              className="px-2.5 py-1 rounded-lg theme-cta font-bold text-xs flex items-center gap-1 transition-all"
             >
               <PlusCircle className="w-3.5 h-3.5" />
-              <span>+ បន្ថែមតុ</span>
+              <span>បន្ថែមតុ</span>
             </button>
           </div>
         </div>
@@ -460,15 +655,9 @@ export default function POSView({
             const tableTotal = items.reduce((acc, it) => acc + it.sellingPrice * it.quantity, 0);
 
             return (
-              <button
+              <div
                 key={tbl}
-                type="button"
-                onClick={() => {
-                  onSelectTable(tbl);
-                  setActiveFood(null);
-                  setIsCatalogCollapsed(false);
-                }}
-                className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all duration-150 shrink-0 border ${
+                className={`group flex items-center rounded-xl text-xs font-semibold whitespace-nowrap transition-all duration-150 shrink-0 border ${
                   isSelected
                     ? 'bg-amber-500 text-neutral-950 border-amber-400 shadow-md shadow-amber-500/25 ring-2 ring-amber-400/40'
                     : isOccupied
@@ -476,35 +665,63 @@ export default function POSView({
                     : 'bg-neutral-900 text-neutral-300 border-neutral-700/80 hover:bg-neutral-800 hover:text-neutral-100'
                 }`}
               >
-                <span>{tbl}</span>
-                {isOccupied ? (
-                  <span
-                    className={`text-[10px] px-1.5 py-0.2 rounded-md font-bold tabular-nums ${
-                      isSelected
-                        ? 'bg-neutral-950 text-amber-400'
-                        : 'bg-amber-500 text-neutral-950'
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSelectTable(tbl);
+                    setActiveFood(null);
+                    setIsFreshQty(true);
+                    setIsCatalogCollapsed(false);
+                  }}
+                  className="flex items-center gap-2 px-3 py-1.5"
+                >
+                  <span>{tbl}</span>
+                  {isOccupied ? (
+                    <span
+                      className={`text-[10px] px-1.5 py-0.2 rounded-md font-bold tabular-nums ${
+                        isSelected
+                          ? 'bg-neutral-950 text-amber-400'
+                          : 'bg-amber-500 text-neutral-950'
+                      }`}
+                    >
+                      {items.length} មុខ · {formatKHR(tableTotal)}
+                    </span>
+                  ) : (
+                    <span
+                      className={`text-[10px] font-normal ${
+                        isSelected ? 'text-neutral-900/80' : 'text-emerald-500'
+                      }`}
+                    >
+                      (ទំនេរ)
+                    </span>
+                  )}
+                </button>
+
+                {tablesList.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleRequestDeleteTable(tbl);
+                    }}
+                    className={`pr-2 pl-0.5 py-1.5 opacity-60 hover:opacity-100 transition-opacity ${
+                      isSelected ? 'text-neutral-950' : 'text-red-400'
                     }`}
+                    title={`លុប ${tbl}`}
+                    aria-label={`លុប ${tbl}`}
                   >
-                    {items.length} មុខ · {formatKHR(tableTotal)}
-                  </span>
-                ) : (
-                  <span
-                    className={`text-[10px] font-normal ${
-                      isSelected ? 'text-neutral-900/80' : 'text-emerald-500'
-                    }`}
-                  >
-                    (ទំនេរ)
-                  </span>
+                    <X className="w-3.5 h-3.5" />
+                  </button>
                 )}
-              </button>
+              </div>
             );
           })}
         </div>
 
-        {/* Add Table inline form */}
+        {/* Add Table inline form (submits to confirmation dialog) */}
         {isAddingTable && (
           <form
-            onSubmit={handleAddTable}
+            onSubmit={handleAddTableSubmit}
             className="flex items-center gap-2 p-2 bg-neutral-900 rounded-xl border border-amber-500/40"
           >
             <input
@@ -514,11 +731,11 @@ export default function POSView({
               value={newTableName}
               onChange={(e) => setNewTableName(e.target.value)}
               placeholder="វាយបញ្ចូលឈ្មោះតុ (ឧ. តុ ១១, តុ សួនច្បារ)..."
-              className="flex-1 bg-neutral-850 border border-neutral-700 rounded-lg px-3 py-1 text-xs text-neutral-100 focus:outline-none focus:border-amber-500"
+              className="flex-1 bg-neutral-850 border border-neutral-700 rounded-lg px-3 py-1.5 text-xs text-neutral-100 focus:outline-none focus:border-amber-500"
             />
             <button
               type="submit"
-              className="px-3 py-1 bg-amber-500 hover:bg-amber-600 text-neutral-950 font-bold text-xs rounded-lg transition-colors whitespace-nowrap"
+              className="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-neutral-950 font-bold text-xs rounded-lg transition-colors whitespace-nowrap"
             >
               បង្កើតតុ
             </button>
@@ -753,51 +970,137 @@ export default function POSView({
                   </div>
                 </div>
 
-                {/* Quantity Controls */}
-                <div className="flex items-center justify-between gap-2 bg-neutral-900 p-2 rounded-xl border border-neutral-800">
-                  <span className="text-xs text-neutral-300 font-medium">ចំនួន:</span>
-                  <div className="flex items-center gap-2">
+                {/* Quantity Controls + Digits 1,2,3,4,5,6,7,8,9,0 Keypad */}
+                <div className="bg-neutral-900 p-2.5 rounded-xl border border-neutral-800 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs text-neutral-300 font-medium">ចំនួន:</span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsFreshQty(false);
+                          setActiveQuantity((q) => Math.max(1, q - 1));
+                        }}
+                        className="w-8 h-8 rounded-lg bg-neutral-800 flex items-center justify-center text-neutral-300 hover:bg-neutral-700 transition-colors"
+                      >
+                        <Minus className="w-3.5 h-3.5" />
+                      </button>
+                      <input
+                        type="number"
+                        min="1"
+                        value={activeQuantity}
+                        onChange={(e) => {
+                          setIsFreshQty(false);
+                          setActiveQuantity(Math.max(1, parseInt(e.target.value) || 1));
+                        }}
+                        className="w-14 text-center bg-transparent text-base font-bold text-neutral-100 tabular-nums focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsFreshQty(false);
+                          setActiveQuantity((q) => q + 1);
+                        }}
+                        className="w-8 h-8 rounded-lg bg-neutral-800 flex items-center justify-center text-neutral-300 hover:bg-neutral-700 transition-colors"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                     <button
                       type="button"
-                      onClick={() => setActiveQuantity((q) => Math.max(1, q - 1))}
-                      className="w-7 h-7 rounded-lg bg-neutral-800 flex items-center justify-center text-neutral-300 hover:bg-neutral-700 transition-colors"
+                      onClick={() => {
+                        setActiveQuantity(1);
+                        setIsFreshQty(true);
+                      }}
+                      className="px-2 py-1 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-[11px] font-semibold text-neutral-400 hover:text-neutral-200 border border-neutral-700 transition-colors"
+                      title="កំណត់ឡើងវិញ"
                     >
-                      <Minus className="w-3.5 h-3.5" />
-                    </button>
-                    <input
-                      type="number"
-                      min="1"
-                      value={activeQuantity}
-                      onChange={(e) =>
-                        setActiveQuantity(Math.max(1, parseInt(e.target.value) || 1))
-                      }
-                      className="w-10 text-center bg-transparent text-sm font-bold text-neutral-100 tabular-nums focus:outline-none"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setActiveQuantity((q) => q + 1)}
-                      className="w-7 h-7 rounded-lg bg-neutral-800 flex items-center justify-center text-neutral-300 hover:bg-neutral-700 transition-colors"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
+                      C
                     </button>
                   </div>
 
-                  <div className="flex items-center gap-1">
-                    {[1, 2, 5].map((num) => (
+                  {/* Full Number Buttons: 1, 2, 3, 4, 5, 6, 7, 8, 9, 0 + Backspace */}
+                  <div className="grid grid-cols-6 gap-1.5">
+                    {[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((num) => (
                       <button
                         key={num}
                         type="button"
-                        onClick={() => setActiveQuantity(num)}
-                        className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors ${
+                        onClick={() => handleQuantityDigit(num)}
+                        className={`h-8 rounded-lg text-xs font-bold tabular-nums border transition-all ${
                           activeQuantity === num
-                            ? 'bg-amber-500 text-neutral-950 border-amber-500'
-                            : 'bg-neutral-800 text-neutral-400 border-neutral-700 hover:text-neutral-200'
+                            ? 'bg-amber-500 text-neutral-950 border-amber-500 shadow-sm'
+                            : 'bg-neutral-800 text-neutral-200 border-neutral-700 hover:border-amber-500/50 hover:text-amber-400'
                         }`}
                       >
                         {num}
                       </button>
                     ))}
+                    <button
+                      type="button"
+                      onClick={handleQuantityBackspace}
+                      className="col-span-2 h-8 rounded-lg text-xs font-semibold border border-neutral-700 bg-neutral-800 text-neutral-300 hover:border-red-500/50 hover:text-red-400 flex items-center justify-center gap-1 transition-colors"
+                      title="លុបលេខចុងក្រោយ"
+                    >
+                      <Delete className="w-3.5 h-3.5" />
+                      <span>លុប</span>
+                    </button>
                   </div>
+                </div>
+
+                {/* Editable Selling Price (កែប្រែថ្លៃលក់) */}
+                <div className="bg-neutral-900 p-2.5 rounded-xl border border-neutral-800 space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <label className="text-neutral-300 font-medium flex items-center gap-1.5">
+                      <Edit2 className="w-3 h-3 text-amber-400" />
+                      <span>ថ្លៃលក់ (៛):</span>
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] text-neutral-400 tabular-nums">
+                        {formatUSD(activeSellingPrice)}
+                      </span>
+                      {isPriceModified && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveSellingPrice(activeFood.sellingPrice)}
+                          className="text-[10px] font-semibold text-amber-400 hover:underline flex items-center gap-0.5"
+                          title="ត្រឡប់ទៅតម្លៃដើម"
+                        >
+                          <RotateCcw className="w-2.5 h-2.5" />
+                          តម្លៃដើម
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setActiveSellingPrice((p) => Math.max(0, p - 500))}
+                      className="px-2 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-[11px] font-semibold text-neutral-300 tabular-nums transition-colors"
+                    >
+                      -500
+                    </button>
+                    <input
+                      type="number"
+                      step="500"
+                      min="0"
+                      value={activeSellingPrice}
+                      onChange={(e) => setActiveSellingPrice(Math.max(0, parseFloat(e.target.value) || 0))}
+                      className="flex-1 min-w-0 bg-neutral-850 border border-neutral-700 rounded-lg px-3 py-1.5 text-center text-sm font-bold text-amber-400 tabular-nums focus:outline-none focus:border-amber-500"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setActiveSellingPrice((p) => p + 500)}
+                      className="px-2 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-[11px] font-semibold text-neutral-300 tabular-nums transition-colors"
+                    >
+                      +500
+                    </button>
+                  </div>
+                  {isPriceModified && (
+                    <div className="text-[10px] text-amber-400 flex items-center justify-between">
+                      <span>បានកែប្រែថ្លៃលក់ (ដើម: {formatKHR(activeFood.sellingPrice)})</span>
+                      <span className="font-mono">{activeMarginPercent}% margin</span>
+                    </div>
+                  )}
                 </div>
 
                 {/* Optional Note input */}
@@ -818,9 +1121,13 @@ export default function POSView({
                     </span>
                   </div>
                   <div className="text-right">
-                    <span className="text-neutral-400 text-[11px] block">ចំណេញ:</span>
-                    <span className="font-bold text-emerald-400 tabular-nums">
-                      +{formatKHR(activeProfit)}
+                    <span className="text-neutral-400 text-[11px] block">ចំណេញ ({activeMarginPercent}%):</span>
+                    <span
+                      className="font-bold tabular-nums"
+                      style={{ color: activeProfit >= 0 ? 'var(--t-emerald-text)' : 'var(--t-rose-text)' }}
+                    >
+                      {activeProfit >= 0 ? '+' : ''}
+                      {formatKHR(activeProfit)}
                     </span>
                   </div>
                 </div>
@@ -873,8 +1180,8 @@ export default function POSView({
                 </span>
               </div>
 
-              {currentTableOrders.length > 0 && (
-                <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5">
+                {currentTableOrders.length > 0 && (
                   <button
                     type="button"
                     onClick={handleOpenTransferModal}
@@ -884,17 +1191,17 @@ export default function POSView({
                     <ArrowRightLeft className="w-3.5 h-3.5" />
                     <span>ផ្ទេរតុ</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={handleClearCurrentTableBill}
-                    className="p-1 rounded-lg text-neutral-400 hover:text-red-400 hover:bg-neutral-800 transition-colors text-xs flex items-center gap-1"
-                    title="សំអាតបុង"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>សំអាត</span>
-                  </button>
-                </div>
-              )}
+                )}
+                <button
+                  type="button"
+                  onClick={() => handleClearTableToIdle(currentTable)}
+                  className="p-1.5 rounded-lg text-neutral-400 hover:text-red-400 hover:bg-neutral-800 transition-colors text-xs flex items-center gap-1"
+                  title="សំអាតតុឱ្យត្រឡប់ទៅស្ថានភាពទំនេរ"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>{currentTableOrders.length > 0 ? 'សំអាត' : 'ទំនេរ'}</span>
+                </button>
+              </div>
             </div>
 
             {/* Bill Table */}
@@ -936,7 +1243,18 @@ export default function POSView({
                           {item.quantity}
                         </td>
                         <td className="py-2 px-2 text-right tabular-nums text-neutral-400">
-                          {formatKHR(item.sellingPrice)}
+                          <div>{formatKHR(item.sellingPrice)}</div>
+                          {(() => {
+                            const orig = foodItems.find((f) => f.id === item.itemId);
+                            if (orig && orig.sellingPrice !== item.sellingPrice) {
+                              return (
+                                <span className="text-[9px] text-amber-400 font-semibold">
+                                  កែតម្លៃ
+                                </span>
+                              );
+                            }
+                            return null;
+                          })()}
                         </td>
                         <td className="py-2 px-2 text-right font-semibold tabular-nums text-neutral-100">
                           {formatKHR(item.sellingPrice * item.quantity)}
@@ -1380,6 +1698,48 @@ export default function POSView({
           </div>
         </div>
       )}
+      {/* Confirmation Dialog for Add Table / Delete Table / Clear Table */}
+      <ConfirmDialog
+        isOpen={!!pendingConfirm}
+        title={
+          pendingConfirm?.type === 'add-table'
+            ? 'បញ្ជាក់ការបន្ថែមតុថ្មី'
+            : pendingConfirm?.type === 'delete-table'
+            ? 'បញ្ជាក់ការលុបតុ'
+            : 'បញ្ជាក់ការសំអាតតុ'
+        }
+        message={
+          pendingConfirm?.type === 'add-table'
+            ? `តើលោកអ្នកពិតជាចង់បន្ថែមតុថ្មី "${pendingConfirm.tableName}" ចូលក្នុងបញ្ជីមែនទេ?`
+            : pendingConfirm?.type === 'delete-table'
+            ? `តើលោកអ្នកពិតជាចង់លុបតុ "${pendingConfirm.tableName}" ចេញពីប្រព័ន្ធមែនទេ?`
+            : `តើលោកអ្នកពិតជាចង់សំអាតកុម្ម៉ង់ទាំងអស់សម្រាប់ "${pendingConfirm?.tableName || ''}" ឱ្យត្រឡប់ទៅស្ថានភាពទំនេរ (Idle) មែនទេ?`
+        }
+        warningText={
+          pendingConfirm?.type === 'delete-table' && pendingConfirm.itemCount > 0
+            ? `ប្រយ័ត្ន៖ តុ "${pendingConfirm.tableName}" កំពុងមានមុខម្ហូបចំនួន ${pendingConfirm.itemCount} មុខ! ការលុបតុនេះនឹងលុបទិន្នន័យកុម្ម៉ង់ទាំងនោះផងដែរ។`
+            : pendingConfirm?.type === 'clear-table'
+            ? `មុខម្ហូបចំនួន ${pendingConfirm.itemCount} មុខនឹងត្រូវសំអាតចេញ ហើយស្ថានភាពតុនឹងត្រឡប់ទៅ "ទំនេរ"។`
+            : undefined
+        }
+        confirmLabel={
+          pendingConfirm?.type === 'add-table'
+            ? 'បញ្ជាក់បន្ថែម'
+            : pendingConfirm?.type === 'delete-table'
+            ? 'បញ្ជាក់លុបតុ'
+            : 'បញ្ជាក់សំអាត'
+        }
+        cancelLabel="បោះបង់"
+        variant={
+          pendingConfirm?.type === 'delete-table'
+            ? 'danger'
+            : pendingConfirm?.type === 'clear-table'
+            ? 'warning'
+            : 'primary'
+        }
+        onConfirm={handleExecuteConfirm}
+        onCancel={() => setPendingConfirm(null)}
+      />
     </div>
   );
 }

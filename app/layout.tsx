@@ -1,5 +1,5 @@
-import type {Metadata} from 'next';
-import './globals.css'; // Global styles
+import type { Metadata } from 'next';
+import './globals.css';
 
 export const metadata: Metadata = {
   title: 'អាហារដ្ឋាន ចឹកមី - Food POS',
@@ -16,13 +16,15 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({children}: {children: React.ReactNode}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="km">
-      <body className="font-['Kantumruy_Pro',sans-serif] bg-neutral-900 text-neutral-100 antialiased selection:bg-amber-500 selection:text-neutral-950 min-h-screen" suppressHydrationWarning>
+    <html lang="km" className="dark theme-midnight" data-theme="dark" suppressHydrationWarning>
+      <body
+        className="font-['Kantumruy_Pro',sans-serif] antialiased min-h-screen"
+        suppressHydrationWarning
+      >
         {children}
       </body>
     </html>
   );
 }
-

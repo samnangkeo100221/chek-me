@@ -39,6 +39,8 @@ export interface SaleReceipt {
 
 export type ViewMode = 'pos' | 'food' | 'reports';
 
+export type ThemeMode = 'light' | 'classic' | 'dark' | 'aura';
+
 export type CatalogLayout = 'grid' | 'list';
 
 export interface FilterState {

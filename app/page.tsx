@@ -1,18 +1,22 @@
 'use client';
 
-import React, { useState, useSyncExternalStore, useMemo } from 'react';
-import { FoodItem, OrderItem, SaleReceipt, ViewMode } from '@/lib/types';
-import { INITIAL_FOOD_ITEMS, INITIAL_SALES_RECEIPTS } from '@/lib/data';
+import React, { useState, useEffect, useSyncExternalStore, useMemo } from 'react';
+import { FoodItem, OrderItem, SaleReceipt, ThemeMode, ViewMode } from '@/lib/types';
+import { DEFAULT_TABLES, INITIAL_FOOD_ITEMS, INITIAL_SALES_RECEIPTS } from '@/lib/data';
+import { THEME_STORAGE_KEY, applyThemeToDocument, getSavedThemeMode } from '@/lib/theme';
 import Navbar from '@/components/Navbar';
 import BottomNav from '@/components/BottomNav';
 import POSView from '@/components/POSView';
 import FoodManagementView from '@/components/FoodManagementView';
 import ReportsView from '@/components/ReportsView';
 import ReceiptModal from '@/components/ReceiptModal';
+import SettingsModal from '@/components/SettingsModal';
+import ConfirmDialog from '@/components/ConfirmDialog';
 
 const FOOD_STORAGE_KEY = 'chak_mey_pos_foods_v2';
 const RECEIPT_STORAGE_KEY = 'chak_mey_pos_receipts_v2';
 const TABLE_ORDERS_STORAGE_KEY = 'chak_mey_pos_table_orders_v2';
+const TABLES_LIST_STORAGE_KEY = 'chak_mey_pos_tables_v1';
 
 const emptySubscribe = () => () => {};
 
@@ -69,6 +73,36 @@ export default function HomePage() {
 
   const [currentView, setCurrentView] = useState<ViewMode>('pos');
 
+  // 4-Theme State persisted in localStorage
+  const [themeMode, setThemeMode] = useState<ThemeMode>(() => getSavedThemeMode());
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+
+  // Sync theme root classes on <html> whenever themeMode changes
+  useEffect(() => {
+    applyThemeToDocument(themeMode);
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, themeMode);
+    } catch (e) {
+      console.warn('Failed to save theme mode:', e);
+    }
+  }, [themeMode]);
+
+  // Persistent tables list
+  const [tablesList, setTablesList] = useState<string[]>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const stored = localStorage.getItem(TABLES_LIST_STORAGE_KEY);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (e) {
+        console.warn('Failed to load tables list:', e);
+      }
+    }
+    return DEFAULT_TABLES;
+  });
+
   // Active selected table for ordering ('តុ ១', 'តុ ២', ...)
   const [activeTable, setActiveTable] = useState<string>('តុ ១');
 
@@ -113,10 +147,48 @@ export default function HomePage() {
   const [completedReceipt, setCompletedReceipt] = useState<SaleReceipt | null>(null);
   const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
 
+  // Confirm reset default foods dialog
+  const [isResetFoodsConfirmOpen, setIsResetFoodsConfirmOpen] = useState(false);
+
   // Number of currently occupied tables
   const occupiedTableCount = useMemo(() => {
     return Object.values(ordersByTable).filter((items) => items && items.length > 0).length;
   }, [ordersByTable]);
+
+  // Persist tables list
+  const saveTablesList = (next: string[]) => {
+    setTablesList(next);
+    try {
+      localStorage.setItem(TABLES_LIST_STORAGE_KEY, JSON.stringify(next));
+    } catch (e) {
+      console.warn('Failed to save tables list:', e);
+    }
+  };
+
+  const handleAddTable = (tableName: string) => {
+    if (!tablesList.includes(tableName)) {
+      saveTablesList([...tablesList, tableName]);
+    }
+  };
+
+  const handleDeleteTable = (tableName: string) => {
+    if (tablesList.length <= 1) return;
+    const nextTables = tablesList.filter((t) => t !== tableName);
+    saveTablesList(nextTables);
+
+    setOrdersByTable((prev) => {
+      const next = { ...prev };
+      delete next[tableName];
+      try {
+        localStorage.setItem(TABLE_ORDERS_STORAGE_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+
+    if (activeTable === tableName && nextTables.length > 0) {
+      setActiveTable(nextTables[0]);
+    }
+  };
 
   // Save food items to localStorage
   const handleUpdateFoodItems = (items: FoodItem[]) => {
@@ -155,9 +227,7 @@ export default function HomePage() {
   };
 
   const handleResetDefaultFoods = () => {
-    if (confirm('តើលោកអ្នកពិតជាចង់កំណត់មុខម្ហូបដើមឡើងវិញមែនទេ? (មុខម្ហូបបន្ថែមដោយខ្លួនឯងនឹងត្រូវលុប)')) {
-      handleUpdateFoodItems(INITIAL_FOOD_ITEMS);
-    }
+    setIsResetFoodsConfirmOpen(true);
   };
 
   // Update order items for a specific table
@@ -181,11 +251,14 @@ export default function HomePage() {
       if (sourceItems.length === 0) return prev;
       const targetItems = prev[targetTable] || [];
 
-      // Merge items: combine quantities for matching itemId and note
+      // Merge items: combine quantities for matching itemId, note, and sellingPrice
       const merged: OrderItem[] = [...targetItems];
       sourceItems.forEach((sItem) => {
         const existingIdx = merged.findIndex(
-          (t) => t.itemId === sItem.itemId && (t.note || '') === (sItem.note || '')
+          (t) =>
+            t.itemId === sItem.itemId &&
+            (t.note || '') === (sItem.note || '') &&
+            t.sellingPrice === sItem.sellingPrice
         );
         if (existingIdx >= 0) {
           merged[existingIdx] = {
@@ -231,18 +304,24 @@ export default function HomePage() {
 
   if (!isClient) {
     return (
-      <div className="min-h-screen bg-neutral-900 flex items-center justify-center text-neutral-400 text-sm font-['Kantumruy_Pro',sans-serif]">
+      <div
+        className="min-h-screen flex items-center justify-center text-sm font-['Kantumruy_Pro',sans-serif]"
+        style={{ color: 'var(--t-text-muted)' }}
+      >
         កំពុងដំណើរការកម្មវិធី អាហារដ្ឋាន ចឹកមី...
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-neutral-900 text-neutral-100 flex flex-col font-['Kantumruy_Pro',sans-serif]">
-      {/* Top Header */}
+    <div className="min-h-screen flex flex-col font-['Kantumruy_Pro',sans-serif]">
+      {/* Top Header with 4-Theme Segmented Switcher & Gear Menu */}
       <Navbar
         currentView={currentView}
         activeTable={activeTable}
+        themeMode={themeMode}
+        onChangeTheme={setThemeMode}
+        onOpenSettings={() => setIsSettingsOpen(true)}
       />
 
       {/* Main View Area (with padding-bottom for BottomNav) */}
@@ -251,8 +330,11 @@ export default function HomePage() {
           <POSView
             foodItems={foodItems}
             ordersByTable={ordersByTable}
+            tablesList={tablesList}
             activeTable={activeTable}
             onSelectTable={setActiveTable}
+            onAddTable={handleAddTable}
+            onDeleteTable={handleDeleteTable}
             onUpdateTableOrder={handleUpdateTableOrder}
             onTransferTableOrder={handleTransferTableOrder}
             onCompleteSale={handleCompleteSale}
@@ -269,7 +351,9 @@ export default function HomePage() {
           />
         )}
 
-        {currentView === 'reports' && <ReportsView salesReceipts={salesReceipts} />}
+        {currentView === 'reports' && (
+          <ReportsView salesReceipts={salesReceipts} themeMode={themeMode} />
+        )}
       </main>
 
       {/* របាទំព័រទាំងបី ដាក់មកខាងក្រោម (Bottom Navigation Bar) */}
@@ -281,11 +365,35 @@ export default function HomePage() {
         occupiedTableCount={occupiedTableCount}
       />
 
+      {/* Settings Modal (4-Theme Gallery) */}
+      <SettingsModal
+        isOpen={isSettingsOpen}
+        onClose={() => setIsSettingsOpen(false)}
+        themeMode={themeMode}
+        onChangeTheme={setThemeMode}
+      />
+
       {/* Checkout Receipt Modal */}
       <ReceiptModal
         receipt={completedReceipt}
         isOpen={isReceiptModalOpen}
         onClose={() => setIsReceiptModalOpen(false)}
+      />
+
+      {/* Reset Default Foods Confirm Dialog */}
+      <ConfirmDialog
+        isOpen={isResetFoodsConfirmOpen}
+        title="បញ្ជាក់ការកំណត់មុខម្ហូបដើម"
+        message="តើលោកអ្នកពិតជាចង់កំណត់មុខម្ហូបដើមឡើងវិញមែនទេ?"
+        warningText="មុខម្ហូបដែលអ្នកបានបន្ថែម ឬកែប្រែដោយខ្លួនឯងនឹងត្រូវជំនួសដោយបញ្ជីគំរូដើម។"
+        confirmLabel="កំណត់ឡើងវិញ"
+        cancelLabel="បោះបង់"
+        variant="warning"
+        onConfirm={() => {
+          handleUpdateFoodItems(INITIAL_FOOD_ITEMS);
+          setIsResetFoodsConfirmOpen(false);
+        }}
+        onCancel={() => setIsResetFoodsConfirmOpen(false)}
       />
     </div>
   );

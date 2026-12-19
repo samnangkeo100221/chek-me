@@ -45,7 +45,7 @@ export default function ReceiptModal({ receipt, isOpen, onClose }: ReceiptModalP
         </div>
 
         {/* Thermal Receipt Paper Layout */}
-        <div className="p-6 bg-white text-neutral-900 font-mono text-xs select-text">
+        <div className="receipt-paper p-6 bg-white text-neutral-900 font-mono text-xs select-text">
           {/* Store Logo/Header */}
           <div className="text-center space-y-1 pb-4 border-b border-dashed border-neutral-400">
             <h2 className="text-base font-bold font-sans tracking-wide text-neutral-950">

@@ -3,14 +3,706 @@
 
 @layer base {
   * {
-    border-color: rgba(255, 255, 255, 0.08);
+    border-color: var(--t-border);
+  }
+
+  html {
+    font-family: 'Kantumruy Pro', sans-serif;
+    min-height: 100%;
+    transition: background-color 0.25s ease, color 0.25s ease;
+  }
+
+  body {
+    min-height: 100vh;
+    background-color: var(--t-canvas-base);
+    background-image: var(--t-canvas-bg);
+    background-attachment: fixed;
+    color: var(--t-text-primary);
+    font-family: 'Kantumruy Pro', sans-serif;
+    transition: background-color 0.25s ease, color 0.25s ease;
   }
 }
 
+/* =====================================================================
+   DEFAULT FALLBACK (Theme 3: Obsidian & Imperial Gold)
+   ===================================================================== */
+:root,
+html.dark.theme-midnight {
+  color-scheme: dark;
+  --t-canvas-base: #090b10;
+  --t-canvas-bg:
+    radial-gradient(60% 45% at 12% 8%, rgba(240, 192, 74, 0.11) 0%, transparent 70%),
+    radial-gradient(50% 40% at 88% 12%, rgba(212, 150, 30, 0.08) 0%, transparent 70%),
+    radial-gradient(55% 50% at 50% 95%, rgba(30, 36, 52, 0.46) 0%, transparent 72%),
+    linear-gradient(160deg, #0b0e14 0%, #090b10 55%, #0e1118 100%);
+  --t-surface-inset: #0c0f15;
+  --t-surface-nested: #161b26;
+  --t-surface-card: #12161f;
+  --t-surface-elevated: #181c26;
+  --t-surface-header: rgba(11, 14, 20, 0.90);
+  --t-surface-nav: rgba(12, 15, 21, 0.94);
+  --t-surface-table-head: #181c26;
+  --t-surface-hover: rgba(240, 192, 74, 0.08);
+  --t-modal-backdrop: rgba(4, 6, 10, 0.80);
+
+  --t-border: #272c38;
+  --t-border-strong: #424652;
+  --t-border-card: rgba(240, 192, 74, 0.18);
+  --t-border-nested: #252b38;
+  --t-border-input: #2a303f;
+  --t-row-divider: #202531;
+
+  --t-text-primary: #f4f2ec;
+  --t-text-strong: #ece9e0;
+  --t-text-secondary: #d8d3c8;
+  --t-text-tertiary: #c0baad;
+  --t-text-muted: #989488;
+  --t-text-subtle: #6f6c64;
+
+  --t-accent: #f0c04a;
+  --t-accent-bright: #f8de8c;
+  --t-accent-deep: #e2ad2a;
+  --t-accent-soft: rgba(240, 192, 74, 0.14);
+  --t-accent-soft-border: rgba(240, 192, 74, 0.36);
+  --t-accent-on-solid: #0b0e14;
+  --t-accent-badge-bg: #8f640d;
+  --t-accent-badge-text: #f8de8c;
+
+  --t-cta-bg: linear-gradient(135deg, #f5cb5c 0%, #eab308 55%, #cf911a 100%);
+  --t-cta-border: #f3c857;
+  --t-cta-text: #0b0e14;
+  --t-cta-shadow: 0 6px 18px -4px rgba(240, 192, 74, 0.36);
+
+  --t-crest-bg: linear-gradient(135deg, #f8de8c 0%, #eab308 55%, #8f640d 100%);
+  --t-crest-text: #0b0e14;
+  --t-crest-shadow: 0 6px 18px -4px rgba(240, 192, 74, 0.42);
+  --t-title-gradient: linear-gradient(90deg, #f8de8c 0%, #f0c04a 52%, #e2ad2a 100%);
+
+  --t-card-shadow: 0 14px 34px -12px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --t-nested-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --t-card-blur: none;
+
+  --t-focus-border: #f0c04a;
+  --t-focus-ring: 0 0 0 3px rgba(240, 192, 74, 0.22);
+
+  --t-emerald: #4ade80;
+  --t-emerald-soft: rgba(74, 222, 128, 0.14);
+  --t-emerald-border: rgba(74, 222, 128, 0.34);
+  --t-emerald-text: #4ade80;
+
+  --t-amber: #fbbf24;
+  --t-amber-soft: rgba(251, 191, 36, 0.14);
+  --t-amber-border: rgba(251, 191, 36, 0.35);
+  --t-amber-text: #f8de8c;
+
+  --t-rose: #f87171;
+  --t-rose-soft: rgba(248, 113, 113, 0.14);
+  --t-rose-border: rgba(248, 113, 113, 0.35);
+  --t-rose-text: #fca5a5;
+
+  --t-occupied-bg: rgba(240, 192, 74, 0.12);
+  --t-occupied-border: rgba(240, 192, 74, 0.44);
+  --t-occupied-text: #f8de8c;
+}
+
+/* =====================================================================
+   THEME 1: ទឹកកក — Arctic Frost & Cold Glacial Navy (html.dark.theme-frost)
+   ===================================================================== */
+html.dark.theme-frost {
+  color-scheme: dark;
+  --t-canvas-base: #13283d;
+  --t-canvas-bg:
+    radial-gradient(58% 44% at 14% 8%, rgba(132, 194, 232, 0.14) 0%, transparent 72%),
+    radial-gradient(48% 42% at 86% 16%, rgba(65, 138, 162, 0.13) 0%, transparent 70%),
+    radial-gradient(62% 52% at 50% 96%, rgba(57, 130, 189, 0.15) 0%, transparent 74%),
+    linear-gradient(158deg, #17314a 0%, #13283d 48%, #0f2031 100%);
+  --t-surface-inset: #101d29;
+  --t-surface-nested: #101d29;
+  --t-surface-card: #1b2f40;
+  --t-surface-elevated: #223b50;
+  --t-surface-header: rgba(16, 29, 41, 0.88);
+  --t-surface-nav: rgba(16, 29, 41, 0.92);
+  --t-surface-table-head: #223b50;
+  --t-surface-hover: rgba(132, 194, 232, 0.10);
+  --t-modal-backdrop: rgba(6, 15, 25, 0.78);
+
+  --t-border: #2e4d67;
+  --t-border-strong: #416582;
+  --t-border-card: rgba(159, 206, 238, 0.18);
+  --t-border-nested: #264158;
+  --t-border-input: #2e4d67;
+  --t-row-divider: #233a4e;
+
+  --t-text-primary: #f2f8fc;
+  --t-text-strong: #e7f1f8;
+  --t-text-secondary: #d4e5f2;
+  --t-text-tertiary: #b4cde0;
+  --t-text-muted: #89abc4;
+  --t-text-subtle: #6284a0;
+
+  --t-accent: #58a4d6;
+  --t-accent-bright: #84c2e8;
+  --t-accent-deep: #3982bd;
+  --t-accent-soft: rgba(88, 164, 214, 0.18);
+  --t-accent-soft-border: rgba(132, 194, 232, 0.36);
+  --t-accent-on-solid: #f4f9fd;
+  --t-accent-badge-bg: #235888;
+  --t-accent-badge-text: #e7f1f8;
+
+  --t-cta-bg: linear-gradient(135deg, #478ed1 0%, #3170b0 55%, #23588e 100%);
+  --t-cta-border: #5ea5e6;
+  --t-cta-text: #f4f9fd;
+  --t-cta-shadow: 0 8px 20px -6px rgba(49, 112, 176, 0.55), inset 0 1px 0 rgba(232, 244, 255, 0.36);
+
+  --t-crest-bg: linear-gradient(135deg, #84c2e8 0%, #3982bd 55%, #235888 100%);
+  --t-crest-text: #f4f9fd;
+  --t-crest-shadow: 0 6px 18px -4px rgba(88, 164, 214, 0.45), inset 0 1px 0 rgba(232, 244, 255, 0.45);
+  --t-title-gradient: linear-gradient(90deg, #f2f8fc 0%, #84c2e8 60%, #58a4d6 100%);
+
+  --t-card-shadow:
+    0 16px 38px -12px rgba(6, 15, 25, 0.72),
+    0 3px 10px rgba(7, 18, 29, 0.42),
+    inset 0 1px 0 rgba(214, 236, 252, 0.14);
+  --t-nested-shadow: inset 0 2px 6px rgba(6, 15, 25, 0.35);
+  --t-card-blur: none;
+
+  --t-focus-border: #58a4d6;
+  --t-focus-ring: 0 0 0 3px rgba(88, 164, 214, 0.24);
+
+  --t-emerald: #34d399;
+  --t-emerald-soft: rgba(52, 211, 153, 0.16);
+  --t-emerald-border: rgba(52, 211, 153, 0.36);
+  --t-emerald-text: #6ee7b7;
+
+  --t-amber: #e0b179;
+  --t-amber-soft: rgba(224, 177, 121, 0.16);
+  --t-amber-border: rgba(224, 177, 121, 0.36);
+  --t-amber-text: #f0cfa4;
+
+  --t-rose: #fb7185;
+  --t-rose-soft: rgba(251, 113, 133, 0.16);
+  --t-rose-border: rgba(251, 113, 133, 0.36);
+  --t-rose-text: #fda4af;
+
+  --t-occupied-bg: rgba(57, 130, 189, 0.22);
+  --t-occupied-border: rgba(132, 194, 232, 0.45);
+  --t-occupied-text: #d4e5f2;
+}
+
+/* =====================================================================
+   THEME 2: ក្លាស៊ីក — Sky-Azure & Periwinkle (html.theme-classic)
+   ===================================================================== */
+html.theme-classic {
+  color-scheme: light;
+  --t-canvas-base: #ebf2fc;
+  --t-canvas-bg:
+    radial-gradient(56% 42% at 10% 8%, rgba(82, 139, 255, 0.16) 0%, transparent 72%),
+    radial-gradient(50% 42% at 90% 10%, rgba(28, 108, 230, 0.14) 0%, transparent 70%),
+    radial-gradient(60% 45% at 50% 50%, rgba(255, 255, 255, 0.90) 0%, transparent 75%),
+    linear-gradient(155deg, #f2f7fe 0%, #eaf2fc 48%, #e4eefb 100%);
+  --t-surface-inset: #f4f8fe;
+  --t-surface-nested: #f4f8fe;
+  --t-surface-card: rgba(255, 255, 255, 0.96);
+  --t-surface-elevated: #eaf1fd;
+  --t-surface-header: rgba(255, 255, 255, 0.90);
+  --t-surface-nav: rgba(255, 255, 255, 0.92);
+  --t-surface-table-head: #f2f7fe;
+  --t-surface-hover: rgba(53, 124, 244, 0.06);
+  --t-modal-backdrop: rgba(15, 32, 58, 0.42);
+
+  --t-border: #dbe7f8;
+  --t-border-strong: #c5d8f3;
+  --t-border-card: #dbe7f8;
+  --t-border-nested: #dbe7f8;
+  --t-border-input: #d4e2f6;
+  --t-row-divider: #edf3fc;
+
+  --t-text-primary: #091428;
+  --t-text-strong: #0f203a;
+  --t-text-secondary: #1a2b46;
+  --t-text-tertiary: #2b405f;
+  --t-text-muted: #5e7596;
+  --t-text-subtle: #8ea4c2;
+
+  --t-accent: #236ce8;
+  --t-accent-bright: #357cf4;
+  --t-accent-deep: #154ab0;
+  --t-accent-soft: #eef5ff;
+  --t-accent-soft-border: #c5d8f3;
+  --t-accent-on-solid: #ffffff;
+  --t-accent-badge-bg: #195cd4;
+  --t-accent-badge-text: #ffffff;
+
+  --t-cta-bg: linear-gradient(135deg, #528bff 0%, #1c6ce6 100%);
+  --t-cta-border: #236ce8;
+  --t-cta-text: #ffffff;
+  --t-cta-shadow: 0 6px 16px -4px rgba(28, 108, 230, 0.36);
+
+  --t-crest-bg: linear-gradient(135deg, #5d97fb 0%, #236ce8 58%, #154ab0 100%);
+  --t-crest-text: #ffffff;
+  --t-crest-shadow: 0 6px 16px -4px rgba(28, 108, 230, 0.36);
+  --t-title-gradient: linear-gradient(90deg, #0f203a 0%, #195cd4 55%, #357cf4 100%);
+
+  --t-card-shadow:
+    0 12px 30px -12px rgba(25, 92, 212, 0.13),
+    0 2px 6px rgba(15, 32, 58, 0.03),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98);
+  --t-nested-shadow: none;
+  --t-card-blur: none;
+
+  --t-focus-border: #236ce8;
+  --t-focus-ring: 0 0 0 3px rgba(35, 108, 232, 0.16);
+
+  --t-emerald: #1f8250;
+  --t-emerald-soft: #e4f6ed;
+  --t-emerald-border: #b6e5cd;
+  --t-emerald-text: #1f8250;
+
+  --t-amber: #c26a19;
+  --t-amber-soft: #fef3e6;
+  --t-amber-border: #f7d5aa;
+  --t-amber-text: #c26a19;
+
+  --t-rose: #cc3a52;
+  --t-rose-soft: #fde9ec;
+  --t-rose-border: #f8bcc6;
+  --t-rose-text: #cc3a52;
+
+  --t-occupied-bg: #eef5ff;
+  --t-occupied-border: #5d97fb;
+  --t-occupied-text: #154ab0;
+}
+
+/* =====================================================================
+   THEME 4: ឡាវេនឌ័រ — Neo-Apple Iridescent Lavender Glass (html.theme-aura)
+   ===================================================================== */
+html.theme-aura {
+  color-scheme: light;
+  --t-canvas-base: #efeaf9;
+  --t-canvas-bg:
+    radial-gradient(48% 42% at 6% 6%, rgba(251, 200, 152, 0.44) 0%, transparent 68%),
+    radial-gradient(46% 42% at 94% 8%, rgba(114, 178, 255, 0.36) 0%, transparent 68%),
+    radial-gradient(56% 48% at 50% 48%, rgba(255, 255, 255, 0.86) 0%, transparent 72%),
+    radial-gradient(48% 42% at 88% 92%, rgba(238, 146, 224, 0.32) 0%, transparent 68%),
+    radial-gradient(52% 45% at 14% 92%, rgba(164, 145, 252, 0.34) 0%, transparent 70%),
+    linear-gradient(142deg, #f8eef6 0%, #edeafc 46%, #e4ecfd 100%);
+  --t-surface-inset: rgba(255, 255, 255, 0.86);
+  --t-surface-nested: rgba(255, 255, 255, 0.72);
+  --t-surface-card: rgba(255, 255, 255, 0.82);
+  --t-surface-elevated: #f2eefc;
+  --t-surface-header: rgba(255, 255, 255, 0.76);
+  --t-surface-nav: rgba(255, 255, 255, 0.80);
+  --t-surface-table-head: rgba(242, 236, 253, 0.88);
+  --t-surface-hover: rgba(130, 116, 248, 0.08);
+  --t-modal-backdrop: rgba(29, 28, 53, 0.42);
+
+  --t-border: #e6dff9;
+  --t-border-strong: #d5cbf4;
+  --t-border-card: rgba(255, 255, 255, 0.88);
+  --t-border-nested: #e7dff9;
+  --t-border-input: #dfd6f7;
+  --t-row-divider: #efeaf9;
+
+  --t-text-primary: #131126;
+  --t-text-strong: #1d1c35;
+  --t-text-secondary: #26223c;
+  --t-text-tertiary: #393354;
+  --t-text-muted: #686186;
+  --t-text-subtle: #9b93b8;
+
+  --t-accent: #6f5ef0;
+  --t-accent-bright: #8274f8;
+  --t-accent-deep: #5f4ce0;
+  --t-accent-soft: #f2eefc;
+  --t-accent-soft-border: #d5cbf4;
+  --t-accent-on-solid: #ffffff;
+  --t-accent-badge-bg: #6f5ef0;
+  --t-accent-badge-text: #ffffff;
+
+  --t-cta-bg: linear-gradient(135deg, #7f74f8 0%, #a47cf7 55%, #e489d3 100%);
+  --t-cta-border: #8472f4;
+  --t-cta-text: #ffffff;
+  --t-cta-shadow: 0 6px 18px -4px rgba(132, 114, 244, 0.44);
+
+  --t-crest-bg: linear-gradient(135deg, #8274f8 0%, #c45ee0 60%, #e489d3 100%);
+  --t-crest-text: #ffffff;
+  --t-crest-shadow: 0 6px 18px -4px rgba(132, 114, 244, 0.44);
+  --t-title-gradient: linear-gradient(90deg, #1d1c35 0%, #5f4ce0 52%, #c45ee0 100%);
+
+  --t-card-shadow:
+    0 14px 36px -12px rgba(114, 96, 214, 0.17),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  --t-nested-shadow: none;
+  --t-card-blur: blur(18px);
+
+  --t-focus-border: #8474f7;
+  --t-focus-ring: 0 0 0 3px rgba(132, 116, 247, 0.20);
+
+  --t-emerald: #258e5a;
+  --t-emerald-soft: #e8f8f0;
+  --t-emerald-border: #b8e7cf;
+  --t-emerald-text: #258e5a;
+
+  --t-amber: #c46822;
+  --t-amber-soft: #fff4ea;
+  --t-amber-border: #f8d3b5;
+  --t-amber-text: #c46822;
+
+  --t-rose: #d44382;
+  --t-rose-soft: #feeef5;
+  --t-rose-border: #f6bed7;
+  --t-rose-text: #d44382;
+
+  --t-occupied-bg: rgba(242, 238, 252, 0.90);
+  --t-occupied-border: #a491fc;
+  --t-occupied-text: #5f4ce0;
+}
+
+/* =====================================================================
+   SEMANTIC THEME COMPONENT CLASSES
+   ===================================================================== */
+.theme-card {
+  background-color: var(--t-surface-card);
+  border-color: var(--t-border-card);
+  box-shadow: var(--t-card-shadow);
+  backdrop-filter: var(--t-card-blur);
+  -webkit-backdrop-filter: var(--t-card-blur);
+}
+
+.theme-nested-card {
+  background-color: var(--t-surface-nested);
+  border-color: var(--t-border-nested);
+  box-shadow: var(--t-nested-shadow);
+}
+
+.theme-cta {
+  background: var(--t-cta-bg);
+  border: 1px solid var(--t-cta-border);
+  color: var(--t-cta-text);
+  box-shadow: var(--t-cta-shadow);
+}
+.theme-cta:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.theme-header {
+  background-color: var(--t-surface-header);
+  border-bottom: 1px solid var(--t-border-card);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.theme-bottom-nav {
+  background-color: var(--t-surface-nav);
+  border-top: 1px solid var(--t-border-card);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.theme-crest {
+  background: var(--t-crest-bg);
+  color: var(--t-crest-text);
+  box-shadow: var(--t-crest-shadow);
+}
+
+.theme-title-gradient {
+  background: var(--t-title-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.theme-input {
+  background-color: var(--t-surface-inset);
+  border-color: var(--t-border-input);
+  color: var(--t-text-primary);
+}
+.theme-input:focus {
+  outline: none;
+  border-color: var(--t-focus-border);
+  box-shadow: var(--t-focus-ring);
+}
+
+/* =====================================================================
+   UNIVERSAL TAILWIND CLASS MAPPING ACROSS ALL 4 THEMES
+   (Preserves 100% of existing layout & components with zero contrast bugs)
+   ===================================================================== */
+html[data-theme] .bg-neutral-900,
+html[data-theme] .bg-neutral-900\/50,
+html[data-theme] .bg-neutral-900\/60,
+html[data-theme] .bg-neutral-900\/40,
+html[data-theme] .bg-neutral-900\/90,
+html[data-theme] .bg-neutral-900\/95 {
+  background-color: var(--t-surface-inset);
+}
+
+html[data-theme] .bg-neutral-850,
+html[data-theme] .bg-neutral-850\/60 {
+  background-color: var(--t-surface-card);
+  box-shadow: var(--t-card-shadow);
+  backdrop-filter: var(--t-card-blur);
+  -webkit-backdrop-filter: var(--t-card-blur);
+}
+
+/* Flatten nested cards inside cards to follow theme depth rules */
+html[data-theme] .bg-neutral-850 .bg-neutral-900,
+html[data-theme] .bg-neutral-850 .bg-neutral-850,
+html[data-theme] .theme-card .bg-neutral-900 {
+  background-color: var(--t-surface-nested);
+  box-shadow: var(--t-nested-shadow);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* Table headers */
+html[data-theme] thead tr {
+  background-color: var(--t-surface-table-head) !important;
+  color: var(--t-text-muted) !important;
+  border-color: var(--t-border) !important;
+}
+
+html[data-theme] tbody tr {
+  border-color: var(--t-row-divider) !important;
+}
+
+html[data-theme] tbody tr:hover {
+  background-color: var(--t-surface-hover) !important;
+}
+
+html[data-theme] .bg-neutral-800,
+html[data-theme] .bg-neutral-800\/80 {
+  background-color: var(--t-surface-elevated);
+}
+
+html[data-theme] .hover\:bg-neutral-800:hover,
+html[data-theme] .hover\:bg-neutral-800\/40:hover,
+html[data-theme] .hover\:bg-neutral-700:hover {
+  background-color: var(--t-surface-hover);
+}
+
+/* Ensure modals remain opaque / frosted and distinct over backdrop */
+html[data-theme] .bg-black\/80,
+html[data-theme] .bg-black\/85 {
+  background-color: var(--t-modal-backdrop);
+}
+
+html[data-theme] .fixed .bg-neutral-900.border,
+html[data-theme] .fixed .bg-neutral-900 {
+  background-color: var(--t-surface-card);
+  color: var(--t-text-primary);
+}
+
+html[data-theme] .fixed .bg-neutral-900 .bg-neutral-850,
+html[data-theme] .fixed .bg-neutral-900 .bg-neutral-900 {
+  background-color: var(--t-surface-nested);
+  box-shadow: var(--t-nested-shadow);
+}
+
+/* Keep thermal receipt strictly white paper inside modal */
+html[data-theme] .receipt-paper,
+html[data-theme] .receipt-paper * {
+  color-scheme: light;
+}
+html[data-theme] .receipt-paper {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  box-shadow: none !important;
+}
+html[data-theme] .receipt-paper .text-neutral-950,
+html[data-theme] .receipt-paper .text-neutral-900 {
+  color: #0f172a !important;
+}
+html[data-theme] .receipt-paper .text-neutral-700,
+html[data-theme] .receipt-paper .text-neutral-600 {
+  color: #334155 !important;
+}
+html[data-theme] .receipt-paper .text-neutral-500,
+html[data-theme] .receipt-paper .text-neutral-400 {
+  color: #64748b !important;
+}
+html[data-theme] .receipt-paper .border-neutral-400,
+html[data-theme] .receipt-paper .border-neutral-300,
+html[data-theme] .receipt-paper .border-neutral-200 {
+  border-color: #cbd5e1 !important;
+}
+html[data-theme] .receipt-paper .text-emerald-700 {
+  color: #047857 !important;
+}
+
+/* Borders */
+html[data-theme] .border-neutral-800,
+html[data-theme] .border-neutral-800\/80 {
+  border-color: var(--t-border-card);
+}
+html[data-theme] .border-neutral-700,
+html[data-theme] .border-neutral-700\/80,
+html[data-theme] .border-neutral-700\/60 {
+  border-color: var(--t-border-strong);
+}
+html[data-theme] .divide-neutral-800 > :not(:first-child),
+html[data-theme] .divide-neutral-800\/80 > :not(:first-child) {
+  border-color: var(--t-row-divider);
+}
+
+/* Typography contrast */
+html[data-theme] .text-neutral-100 { color: var(--t-text-primary); }
+html[data-theme] .text-neutral-200 { color: var(--t-text-strong); }
+html[data-theme] .text-neutral-300 { color: var(--t-text-secondary); }
+html[data-theme] .text-neutral-400 { color: var(--t-text-muted); }
+html[data-theme] .text-neutral-500 { color: var(--t-text-subtle); }
+html[data-theme] .text-neutral-600 { color: var(--t-text-subtle); }
+
+html[data-theme] .hover\:text-neutral-100:hover,
+html[data-theme] .hover\:text-neutral-200:hover {
+  color: var(--t-text-primary);
+}
+
+/* Accent & CTA remapping */
+html[data-theme] .bg-amber-500 {
+  background: var(--t-cta-bg);
+  color: var(--t-cta-text);
+  border-color: var(--t-cta-border);
+  box-shadow: var(--t-cta-shadow);
+}
+html[data-theme] .hover\:bg-amber-600:hover {
+  filter: brightness(1.06);
+}
+html[data-theme] .bg-amber-500\/10,
+html[data-theme] .bg-amber-500\/20 {
+  background-color: var(--t-accent-soft);
+}
+html[data-theme] .bg-amber-950\/40 {
+  background-color: var(--t-occupied-bg);
+}
+html[data-theme] .hover\:bg-amber-900\/40:hover {
+  filter: brightness(1.05);
+}
+html[data-theme] .text-amber-400,
+html[data-theme] .text-amber-500,
+html[data-theme] .text-amber-300 {
+  color: var(--t-accent);
+}
+html[data-theme] .hover\:text-amber-400:hover,
+html[data-theme] .hover\:text-amber-300:hover {
+  color: var(--t-accent-bright);
+}
+html[data-theme] .border-amber-500,
+html[data-theme] .border-amber-400,
+html[data-theme] .border-amber-500\/30,
+html[data-theme] .border-amber-500\/40,
+html[data-theme] .border-amber-500\/50,
+html[data-theme] .border-amber-500\/60 {
+  border-color: var(--t-accent-soft-border);
+}
+html[data-theme] .focus\:border-amber-500:focus {
+  border-color: var(--t-focus-border);
+  box-shadow: var(--t-focus-ring);
+}
+html[data-theme] .ring-amber-400\/40,
+html[data-theme] .ring-amber-500\/30,
+html[data-theme] .ring-amber-500\/20 {
+  --tw-ring-color: var(--t-accent-soft-border);
+}
+
+/* Text on solid accent buttons/badges */
+html[data-theme] .text-neutral-950 {
+  color: var(--t-accent-on-solid);
+}
+/* Special case: occupied badge inside selected tab pill */
+html[data-theme] button.bg-amber-500 .bg-neutral-950 {
+  background-color: var(--t-accent-badge-bg);
+  color: var(--t-accent-badge-text);
+}
+
+/* Semantic chips */
+html[data-theme] .text-emerald-400,
+html[data-theme] .text-emerald-500 {
+  color: var(--t-emerald-text);
+}
+html[data-theme] .bg-emerald-500\/20,
+html[data-theme] .bg-emerald-500\/10,
+html[data-theme] .bg-emerald-950\/90 {
+  background-color: var(--t-emerald-soft);
+}
+html[data-theme] .border-emerald-500\/30,
+html[data-theme] .border-emerald-500\/50 {
+  border-color: var(--t-emerald-border);
+}
+html[data-theme] .text-emerald-200,
+html[data-theme] .text-emerald-300 {
+  color: var(--t-emerald-text);
+}
+
+html[data-theme] .text-red-400,
+html[data-theme] .text-rose-400 {
+  color: var(--t-rose-text);
+}
+html[data-theme] .border-red-500\/40,
+html[data-theme] .hover\:border-red-500\/50:hover {
+  border-color: var(--t-rose-border);
+}
+html[data-theme] .hover\:bg-red-500\/10:hover {
+  background-color: var(--t-rose-soft);
+}
+html[data-theme] .hover\:text-red-400:hover {
+  color: var(--t-rose-text);
+}
+
+/* Light-theme specific badge & placeholder tweaks */
+html.theme-classic .bg-neutral-200.text-neutral-900,
+html.theme-aura .bg-neutral-200.text-neutral-900 {
+  background-color: var(--t-accent);
+  color: var(--t-accent-on-solid);
+}
+html[data-theme] input,
+html[data-theme] select,
+html[data-theme] textarea {
+  color: var(--t-text-primary);
+}
+html[data-theme] input::placeholder,
+html[data-theme] textarea::placeholder {
+  color: var(--t-text-subtle);
+}
+html[data-theme] select option {
+  background-color: var(--t-surface-card);
+  color: var(--t-text-primary);
+}
+
+/* Custom crisp neutral button fix for light themes */
+html.theme-classic .text-neutral-900\/80,
+html.theme-aura .text-neutral-900\/80,
+html.dark.theme-frost .text-neutral-900\/80 {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* =====================================================================
+   STRICT PRINT-CLEAN WHITE-PAPER STYLES
+   (@media print always forces #ffffff background and #0f172a text)
+   ===================================================================== */
 @media print {
+  html,
+  html[data-theme],
+  html.dark,
   body {
-    background-color: white !important;
-    color: black !important;
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    background-image: none !important;
+    color: #0f172a !important;
+    color-scheme: light !important;
+    box-shadow: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    background-image: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .receipt-paper,
+  .receipt-paper * {
+    background-color: #ffffff !important;
+    color: #0f172a !important;
   }
   .no-print {
     display: none !important;
@@ -29,9 +721,9 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(150, 150, 150, 0.25);
+  background: rgba(120, 130, 150, 0.28);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(150, 150, 150, 0.4);
+  background: rgba(120, 130, 150, 0.45);
 }

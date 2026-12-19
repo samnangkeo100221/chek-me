@@ -4,6 +4,7 @@ import React, { useState, useMemo } from 'react';
 import { FoodItem } from '@/lib/types';
 import { formatKHR, formatUSD, extractInitialLetter, createFoodPlaceholderSvg } from '@/lib/data';
 import CameraModal from './CameraModal';
+import ConfirmDialog from './ConfirmDialog';
 import {
   Plus,
   Edit2,
@@ -43,6 +44,9 @@ export default function FoodManagementView({
 
   // Camera modal state
   const [isCameraOpen, setIsCameraOpen] = useState(false);
+
+  // Confirm delete dialog state
+  const [pendingDeleteFood, setPendingDeleteFood] = useState<FoodItem | null>(null);
 
   // Form fields
   const [name, setName] = useState('');
@@ -350,11 +354,7 @@ export default function FoodManagementView({
                             <Edit2 className="w-3.5 h-3.5" />
                           </button>
                           <button
-                            onClick={() => {
-                              if (confirm(`តើអ្នកពិតជាចង់លុបមុខម្ហូប "${food.name}" នេះមែនទេ?`)) {
-                                onDeleteFood(food.id);
-                              }
-                            }}
+                            onClick={() => setPendingDeleteFood(food)}
                             className="p-1.5 rounded-lg border border-neutral-700 text-neutral-400 hover:text-red-400 hover:border-red-500/50 hover:bg-neutral-800 transition-colors"
                             title="លុបមុខម្ហូប (Delete)"
                           >
@@ -587,6 +587,24 @@ export default function FoodManagementView({
         isOpen={isCameraOpen}
         onClose={() => setIsCameraOpen(false)}
         onCapture={handleCameraCapture}
+      />
+
+      {/* Delete Food Confirmation Dialog */}
+      <ConfirmDialog
+        isOpen={!!pendingDeleteFood}
+        title="បញ្ជាក់ការលុបមុខម្ហូប"
+        message={`តើលោកអ្នកពិតជាចង់លុបមុខម្ហូប "${pendingDeleteFood?.name || ''}" នេះមែនទេ?`}
+        warningText="មុខម្ហូបនេះនឹងត្រូវដកចេញពីបញ្ជីមុខម្ហូប និងតុដែលកំពុងកុម្ម៉ង់ផងដែរ។"
+        confirmLabel="បញ្ជាក់លុប"
+        cancelLabel="បោះបង់"
+        variant="danger"
+        onConfirm={() => {
+          if (pendingDeleteFood) {
+            onDeleteFood(pendingDeleteFood.id);
+          }
+          setPendingDeleteFood(null);
+        }}
+        onCancel={() => setPendingDeleteFood(null)}
       />
     </div>
   );

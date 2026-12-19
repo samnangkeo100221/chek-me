@@ -1,18 +1,15 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
-import { SaleReceipt } from '@/lib/types';
+import { SaleReceipt, ThemeMode } from '@/lib/types';
+import { THEME_MAP } from '@/lib/theme';
 import { formatKHR, formatUSD } from '@/lib/data';
 import ReceiptModal from './ReceiptModal';
 import {
   TrendingUp,
   Receipt,
   DollarSign,
-  Calendar,
   Eye,
-  ShoppingBag,
-  Layers,
-  ArrowUpRight,
   PieChart as PieIcon,
   BarChart3,
   Percent,
@@ -20,11 +17,13 @@ import {
 
 interface ReportsViewProps {
   salesReceipts: SaleReceipt[];
+  themeMode: ThemeMode;
 }
 
 type DateRange = 'today' | 'yesterday' | 'week' | 'month' | 'all';
 
-export default function ReportsView({ salesReceipts }: ReportsViewProps) {
+export default function ReportsView({ salesReceipts, themeMode }: ReportsViewProps) {
+  const chartPalette = THEME_MAP[themeMode]?.chart || THEME_MAP.dark.chart;
   const [selectedRange, setSelectedRange] = useState<DateRange>('all');
   const [activeReceipt, setActiveReceipt] = useState<SaleReceipt | null>(null);
   const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
@@ -285,19 +284,42 @@ export default function ReportsView({ salesReceipts }: ReportsViewProps) {
             {/* Legend */}
             <div className="flex items-center gap-4 text-xs">
               <div className="flex items-center gap-1.5">
-                <div className="w-3 h-3 rounded bg-amber-500" />
+                <div
+                  className="w-3 h-3 rounded"
+                  style={{ backgroundColor: chartPalette.revenueBar }}
+                />
                 <span className="text-neutral-300">ចំណូលសរុប</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <div className="w-3 h-3 rounded bg-emerald-500" />
+                <div
+                  className="w-3 h-3 rounded"
+                  style={{ backgroundColor: chartPalette.profitBar }}
+                />
                 <span className="text-neutral-300">ប្រាក់ចំណេញ</span>
               </div>
             </div>
           </div>
 
-          {/* SVG Bar Chart */}
+          {/* Dynamic Theme Bar Chart */}
           <div className="h-64 w-full pt-4">
-            <div className="relative h-48 flex items-end justify-between gap-2 sm:gap-4 border-b border-neutral-700/60 pb-1 px-2">
+            <div
+              className="relative h-48 flex items-end justify-between gap-2 sm:gap-4 pb-1 px-2 border-b"
+              style={{ borderColor: chartPalette.gridStroke }}
+            >
+              {/* Horizontal Guide Lines */}
+              <div
+                className="absolute inset-x-0 top-0 border-t border-dashed pointer-events-none"
+                style={{ borderColor: chartPalette.gridStroke }}
+              />
+              <div
+                className="absolute inset-x-0 top-1/3 border-t border-dashed pointer-events-none"
+                style={{ borderColor: chartPalette.gridStroke }}
+              />
+              <div
+                className="absolute inset-x-0 top-2/3 border-t border-dashed pointer-events-none"
+                style={{ borderColor: chartPalette.gridStroke }}
+              />
+
               {dailyChartData.map((d, idx) => {
                 const revHeightPercent = Math.min(100, Math.round((d.revenue / maxChartVal) * 100));
                 const profHeightPercent = Math.min(
@@ -308,26 +330,43 @@ export default function ReportsView({ salesReceipts }: ReportsViewProps) {
                 return (
                   <div
                     key={idx}
-                    className="flex-1 flex flex-col items-center justify-end h-full group relative"
+                    className="flex-1 flex flex-col items-center justify-end h-full group relative z-10"
                   >
                     {/* Hover Tooltip */}
-                    <div className="absolute -top-14 opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity z-20 bg-neutral-900 border border-neutral-700 rounded-lg p-2 text-[10px] text-neutral-100 shadow-xl whitespace-nowrap">
+                    <div
+                      className="absolute -top-16 opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity z-20 rounded-lg p-2 text-[10px] shadow-xl whitespace-nowrap border"
+                      style={{
+                        backgroundColor: chartPalette.tooltipBg,
+                        borderColor: chartPalette.tooltipBorder,
+                        color: chartPalette.tooltipText,
+                      }}
+                    >
                       <div className="font-bold">{d.label}</div>
-                      <div className="text-amber-400">ចំណូល: {formatKHR(d.revenue)}</div>
-                      <div className="text-emerald-400">ចំណេញ: {formatKHR(d.profit)}</div>
+                      <div style={{ color: chartPalette.revenueBar }}>
+                        ចំណូល: {formatKHR(d.revenue)}
+                      </div>
+                      <div style={{ color: chartPalette.profitBar }}>
+                        ចំណេញ: {formatKHR(d.profit)}
+                      </div>
                     </div>
 
                     {/* Bars pair */}
-                    <div className="w-full flex items-end justify-center gap-1">
+                    <div className="w-full h-full flex items-end justify-center gap-1">
                       {/* Revenue Bar */}
                       <div
-                        style={{ height: `${Math.max(revHeightPercent, 4)}%` }}
-                        className="w-1/2 max-w-[20px] bg-amber-500/90 rounded-t group-hover:bg-amber-400 transition-all duration-300"
+                        style={{
+                          height: `${Math.max(revHeightPercent, 4)}%`,
+                          backgroundColor: chartPalette.revenueBar,
+                        }}
+                        className="w-1/2 max-w-[22px] rounded-t transition-all duration-300 group-hover:brightness-110"
                       />
                       {/* Profit Bar */}
                       <div
-                        style={{ height: `${Math.max(profHeightPercent, 2)}%` }}
-                        className="w-1/2 max-w-[20px] bg-emerald-500/90 rounded-t group-hover:bg-emerald-400 transition-all duration-300"
+                        style={{
+                          height: `${Math.max(profHeightPercent, 2)}%`,
+                          backgroundColor: chartPalette.profitBar,
+                        }}
+                        className="w-1/2 max-w-[22px] rounded-t transition-all duration-300 group-hover:brightness-110"
                       />
                     </div>
                   </div>
@@ -336,9 +375,12 @@ export default function ReportsView({ salesReceipts }: ReportsViewProps) {
             </div>
 
             {/* X-axis labels */}
-            <div className="flex justify-between px-2 pt-2 text-[11px] text-neutral-400">
+            <div
+              className="flex justify-between px-2 pt-2 text-[11px]"
+              style={{ color: chartPalette.axisTick }}
+            >
               {dailyChartData.map((d, idx) => (
-                <div key={idx} className="flex-1 text-center truncate">
+                <div key={idx} className="flex-1 text-center truncate font-medium">
                   {d.label}
                 </div>
               ))}
@@ -365,28 +407,37 @@ export default function ReportsView({ salesReceipts }: ReportsViewProps) {
                   stats.totalProfit > 0
                     ? Math.round((cat.profit / stats.totalProfit) * 100)
                     : 0;
+                const seriesColor =
+                  chartPalette.seriesColors[idx % chartPalette.seriesColors.length];
 
                 return (
                   <div key={cat.name} className="space-y-1">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-medium text-neutral-200">{cat.name}</span>
-                      <span className="font-bold text-emerald-400 tabular-nums">
+                      <span className="font-medium text-neutral-200 flex items-center gap-1.5">
+                        <span
+                          className="w-2 h-2 rounded-full shrink-0"
+                          style={{ backgroundColor: seriesColor }}
+                        />
+                        {cat.name}
+                      </span>
+                      <span
+                        className="font-bold tabular-nums"
+                        style={{ color: chartPalette.profitBar }}
+                      >
                         {formatKHR(cat.profit)} ({percent}%)
                       </span>
                     </div>
                     {/* Progress Bar */}
-                    <div className="h-2 w-full bg-neutral-900 rounded-full overflow-hidden">
+                    <div
+                      className="h-2 w-full rounded-full overflow-hidden"
+                      style={{ backgroundColor: chartPalette.gridStroke }}
+                    >
                       <div
-                        style={{ width: `${Math.max(percent, 2)}%` }}
-                        className={`h-full rounded-full ${
-                          idx === 0
-                            ? 'bg-emerald-500'
-                            : idx === 1
-                            ? 'bg-amber-500'
-                            : idx === 2
-                            ? 'bg-sky-500'
-                            : 'bg-purple-500'
-                        }`}
+                        style={{
+                          width: `${Math.max(percent, 2)}%`,
+                          backgroundColor: seriesColor,
+                        }}
+                        className="h-full rounded-full transition-all duration-300"
                       />
                     </div>
                   </div>
